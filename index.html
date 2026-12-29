@@ -18,6 +18,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #joyknob{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#ffffffd0;box-shadow:0 3px 10px #0006}
 #actions{position:absolute;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;flex-direction:column;align-items:flex-end;gap:16px;pointer-events:auto}
 #actions button{border-radius:50%;border:2px solid #fff9;background:#0006;color:#fff;font:700 12px/1.25 -apple-system,system-ui,sans-serif;touch-action:none}
+#actions #btn-skin{width:54px;height:54px;font-size:10px}
 #btn-cam{width:64px;height:64px;font-size:10px!important}
 #btn-run{width:88px;height:88px}
 #actions #btn-run.on{background:#ff9f43;border-color:#fff;color:#2b1500}
@@ -30,6 +31,20 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #btn-play{margin:8px 0;min-width:200px;padding:16px 28px;border:0;border-radius:40px;background:#fff;color:#33203f;font-size:20px;font-weight:800;letter-spacing:.1em}
 #btn-play:disabled{opacity:.6}
 #start .help{font-size:13px;line-height:1.7;opacity:.9}
+#creator{position:fixed;left:0;right:0;bottom:0;height:46%;display:flex;flex-direction:column;gap:10px;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:#1c1a33ee;border-radius:22px 22px 0 0;text-align:center}
+#creator h2{font-size:18px}
+#creator p{font-size:12px;opacity:.7;margin-top:-6px}
+#creator button{border:2px solid #ffffff40;background:#ffffff14;color:#fff;border-radius:20px;padding:9px 14px;font:600 13px -apple-system,system-ui,sans-serif;touch-action:manipulation}
+#tabs{display:flex;gap:8px;overflow-x:auto;flex-shrink:0;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+#tabs button{flex-shrink:0}
+#tabs button.sel{background:#fff!important;color:#33203f!important}
+#options{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-content:center}
+#options .swatch{width:46px;height:46px;border-radius:50%;padding:0}
+#options button.sel{border-color:#ffb04a;box-shadow:0 0 0 3px #ffb04a}
+#creator .row{display:flex;gap:10px;flex-shrink:0}
+#creator .row button{padding:14px}
+#creator #btn-done{flex:1;background:#ff9f43;border-color:#ff9f43;color:#2b1500;font-weight:800}
+@media (orientation:landscape){#creator{left:auto;top:0;height:auto;width:50%;border-radius:22px 0 0 22px;padding-right:calc(env(safe-area-inset-right) + 14px)}#creator p{display:none}}
 @media (max-height:480px){#start{gap:5px}#start h1{font-size:30px}#start .jp,#start .tag{display:none}#joyzone{height:80%}#actions{flex-direction:row;align-items:flex-end}}
 </style>
 </head>
@@ -40,8 +55,20 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
   <div id="place">Moriakari <small>bairro da estação</small></div>
   <div id="joyzone"><div id="joybase"><div id="joyknob"></div></div></div>
   <div id="actions">
+    <button id="btn-skin" type="button">SKIN</button>
     <button id="btn-cam" type="button">CÂMERA<br>atrás</button>
     <button id="btn-run" type="button" aria-pressed="false">CORRER</button>
+  </div>
+</div>
+
+<div id="creator" hidden>
+  <h2>Crie sua skin</h2>
+  <p>Arraste o personagem para girar</p>
+  <div id="tabs"></div>
+  <div id="options"></div>
+  <div class="row">
+    <button id="btn-random" type="button">ALEATÓRIO</button>
+    <button id="btn-done" type="button">ENTRAR NA CIDADE</button>
   </div>
 </div>
 
@@ -342,9 +369,19 @@ G.Player = function (scene) {
   part(body, B(0.1, 0.5, 0.04), accent, 0, 1.24, 0.19);
   part(body, C(0.08, 0.08, 0.12), skin, 0, 1.58, 0);
   part(body, new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 1.8, 0);
-  part(body, new THREE.SphereGeometry(0.22, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 1.84, -0.02).rotation.x = -0.35;
+  // penteados: um grupo para cada, só o escolhido fica visível
+  const styles = {};
+  ['Curto', 'Espetado', 'Rabo', 'Boné'].forEach((n) => { styles[n] = new THREE.Group(); body.add(styles[n]); });
+  const cap = (g, material) => { part(g, new THREE.SphereGeometry(0.22, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), material, 0, 1.84, -0.02).rotation.x = -0.35; };
+  cap(styles.Curto, hair); cap(styles.Espetado, hair); cap(styles.Rabo, hair); cap(styles['Boné'], accent);
+  [[-0.12, 2.02, 0.05, 0.5], [0, 2.08, 0.04, 0], [0.12, 2.02, 0.05, -0.5], [-0.07, 2.02, -0.11, 0.3], [0.07, 2.02, -0.11, -0.3]].forEach((s) => {
+    const c = part(styles.Espetado, new THREE.ConeGeometry(0.08, 0.2, 8), hair, s[0], s[1], s[2]); c.rotation.z = s[3];
+  });
+  part(styles.Rabo, new THREE.SphereGeometry(0.09, 10, 8), hair, 0, 1.9, -0.23);
+  part(styles.Rabo, new THREE.CylinderGeometry(0.07, 0.025, 0.36, 8), hair, 0, 1.72, -0.29).rotation.x = 0.3;
+  part(styles['Boné'], new THREE.BoxGeometry(0.24, 0.035, 0.18), accent, 0, 1.91, 0.24);
   [-0.07, 0.07].forEach((x) => part(body, B(0.035, 0.045, 0.02), pants, x, 1.8, 0.19));
-  part(body, B(0.38, 0.46, 0.18), accent, 0, 1.24, -0.27); // mochila
+  const bag = part(body, B(0.38, 0.46, 0.18), accent, 0, 1.24, -0.27); // mochila
 
   function limb(x, y, len, radius, material, end) {
     const g = new THREE.Group(); g.position.set(x, y, 0); body.add(g);
@@ -362,6 +399,11 @@ G.Player = function (scene) {
 
   return {
     root,
+    setSkin(c) {
+      [[skin, c.skin], [hair, c.hair], [coat, c.coat], [accent, c.accent], [pants, c.pants], [shoe, c.shoe]].forEach(([mat, v]) => mat.color.set(v));
+      Object.keys(styles).forEach((n) => { styles[n].visible = n === c.hairStyle; });
+      bag.visible = c.bag === 'Sim';
+    },
     /* move: vetor no mundo, comprimento 0..1 */
     update(dt, move, running) {
       const mag = Math.min(1, Math.hypot(move.x, move.z));
@@ -440,7 +482,10 @@ G.Controls = function (onRecenter) {
 
   // Safari: bloqueia zoom por pinça/toque duplo e solta tudo ao sair da aba
   ['gesturestart', 'dblclick', 'contextmenu', 'touchmove'].forEach((n) =>
-    document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+    document.addEventListener(n, (e) => {
+      if (n === 'touchmove' && e.target.closest && e.target.closest('#creator')) return;
+      e.preventDefault();
+    }, { passive: false }));
   document.addEventListener('visibilitychange', () => { resetStick(); lookId = null; });
 
   return state;
@@ -480,6 +525,63 @@ G.FollowCamera = function (camera, player) {
       camera.lookAt(focus.x, focus.y + (portrait ? 1.5 : 1.35), focus.z);
     }
   };
+};
+</script>
+<script>
+/* Menu de criação de skin. A escolha fica salva neste navegador. */
+window.G = window.G || {};
+G.Creator = function (player, onDone) {
+  const KEY = 'moriakari-skin';
+  const tabs = [
+    ['skin', 'Pele', ['#f6d0b1', '#e8b592', '#c98e66', '#9c6644', '#6b422c']],
+    ['hairStyle', 'Penteado', ['Curto', 'Espetado', 'Rabo', 'Boné', 'Careca']],
+    ['hair', 'Cor do cabelo', ['#1b1718', '#3a2a25', '#8a4b2a', '#e3c16f', '#d94f70', '#4a7bd0', '#e8e8ee']],
+    ['coat', 'Jaqueta', ['#1f6f78', '#b23a48', '#27324f', '#5b3f8c', '#3f7d45', '#e9e4d6', '#202024']],
+    ['accent', 'Detalhe', ['#ffb04a', '#ffffff', '#ff5d8f', '#59d9c2', '#f4e04d', '#222228']],
+    ['pants', 'Calça', ['#2b2d42', '#4a6282', '#6b5b4b', '#202024', '#c9bda8']],
+    ['shoe', 'Tênis', ['#f2efe9', '#222228', '#c8362f', '#2f62a8', '#ffb04a']],
+    ['bag', 'Mochila', ['Sim', 'Não']]
+  ];
+  const def = { skin: '#e8b592', hairStyle: 'Curto', hair: '#3a2a25', coat: '#1f6f78', accent: '#ffb04a', pants: '#2b2d42', shoe: '#f2efe9', bag: 'Sim' };
+  const choice = Object.assign({}, def);
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    tabs.forEach(([k, , list]) => { if (list.indexOf(saved[k]) >= 0) choice[k] = saved[k]; });
+  } catch (_) {}
+
+  const $ = (id) => document.getElementById(id);
+  const panel = $('creator'), tabBar = $('tabs'), options = $('options');
+  let current = 'skin';
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch (_) {} }
+  function apply() { player.setSkin(choice); save(); }
+
+  function button(parent, text, selected, onTap, color) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (color) { b.className = 'swatch'; b.style.background = color; b.setAttribute('aria-label', 'cor ' + text); }
+    else b.textContent = text;
+    if (selected) b.classList.add('sel');
+    b.addEventListener('click', onTap);
+    parent.appendChild(b);
+  }
+  function draw() {
+    tabBar.innerHTML = ''; options.innerHTML = '';
+    tabs.forEach(([key, label, list]) => {
+      button(tabBar, label, key === current, () => { current = key; draw(); });
+      if (key !== current) return;
+      list.forEach((v) => button(options, v, choice[key] === v, () => { choice[key] = v; apply(); draw(); }, v[0] === '#' ? v : null));
+    });
+  }
+
+  $('btn-random').addEventListener('click', () => {
+    tabs.forEach(([k, , list]) => { choice[k] = list[(Math.random() * list.length) | 0]; });
+    apply(); draw();
+  });
+  $('btn-done').addEventListener('click', () => { panel.hidden = true; onDone(); });
+
+  apply();
+  return { open() { panel.hidden = false; draw(); } };
 };
 </script>
 <script>
@@ -532,13 +634,34 @@ G.FollowCamera = function (camera, player) {
   window.addEventListener('resize', resize);
   resize();
 
-  let playing = false;
+  let playing = false, editing = false, heading = player.root.rotation.y;
+  const creator = G.Creator(player, play);
+  function edit() {
+    heading = player.root.rotation.y;
+    player.root.rotation.y = 0; // de frente para a luz
+    playing = false; editing = true;
+    input.x = input.y = 0;
+    $('start').hidden = true; $('hud').hidden = true;
+    creator.open();
+  }
   function play() {
-    playing = true;
+    if (editing) player.root.rotation.y = heading;
+    editing = false; playing = true;
+    camera.clearViewOffset();
     $('start').hidden = true; $('hud').hidden = false;
   }
+  $('btn-skin').addEventListener('click', edit);
+  function preview() {
+    const p = player.root.position, w = window.innerWidth, h = window.innerHeight;
+    player.root.rotation.y += input.lookX * 0.012;
+    input.lookX = input.lookY = 0;
+    const wide = w > h;
+    camera.setViewOffset(w, h, wide ? w * 0.25 : 0, wide ? 0 : h * 0.22, w, h);
+    camera.position.set(p.x, p.y + 1.5, p.z + (wide ? 3.6 : 4.4));
+    camera.lookAt(p.x, p.y + 1.1, p.z);
+  }
   playBtn.disabled = false; playBtn.textContent = 'JOGAR';
-  playBtn.addEventListener('click', play);
+  playBtn.addEventListener('click', edit);
 
   const clock = new THREE.Clock(), move = { x: 0, z: 0 };
   renderer.setAnimationLoop(() => {
@@ -548,7 +671,7 @@ G.FollowCamera = function (camera, player) {
     move.x = playing ? input.x * c + input.y * s : 0;
     move.z = playing ? -input.x * s + input.y * c : 0;
     player.update(dt, move, input.run);
-    cam.update(dt, input);
+    if (editing) preview(); else cam.update(dt, input);
     const p = player.root.position;
     sun.position.set(p.x - 18, 28, p.z + 14); sun.target.position.copy(p);
     renderer.render(scene, camera);
