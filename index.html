@@ -32,7 +32,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #hp span{position:relative;display:block;text-align:center;line-height:16px}
 #mastery{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 58px);width:170px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000}
 #mastery div{height:6px;background:#000a;border-radius:3px;overflow:hidden;margin-top:3px}
-#mastery i{display:block;height:100%;background:#8fdc5a}
+#mastery i{display:block;height:100%;background:#5b8cff}
 #skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-auto-flow:column;gap:9px;pointer-events:auto}
 #skills button{width:62px;height:62px;border-radius:14px;border:2px solid #ffd34d;background:#b8430fdd;color:#fff;font:800 10px -apple-system,system-ui,sans-serif;touch-action:none}
 #mission{position:absolute;left:calc(env(safe-area-inset-left) + 12px);right:12px;top:calc(env(safe-area-inset-top) + 92px);font-size:12px;font-weight:700;color:#ffd23e;text-shadow:0 1px 3px #000}
@@ -150,7 +150,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 1.0: Ravoryx</p>
+  <p class="tag">Versão 1.1: transformação</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP</p>
 </div>
@@ -606,7 +606,7 @@ window.G = window.G || {};
       if (skin) m.map = scales();
       materials.push(m); return m;
     };
-    const mats = { green: M('#3f9142', true), yellow: M('#f2c83c', true), claw: M('#f4efe0'), mouth: M('#8d1f35'), eye: M('#ff9a1f'), dark: M('#14210f') };
+    const mats = { green: M('#2b55c8', true), yellow: M('#f2c83c', true), claw: M('#f4efe0'), mouth: M('#8d1f35'), eye: M('#ff9a1f'), dark: M('#0c1430') };
     const add = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; p.add(o); return o; };
     const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); p.add(g); return g; };
     const ball = (p, r, m, x, y, z, sx, sy, sz) => { const o = add(p, new THREE.SphereGeometry(r, 12, 10), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; };
@@ -766,6 +766,7 @@ window.G = window.G || {};
     const cds = { hybrid: [0, 0, 0, 0], trex: [0, 0, 0, 0] };
     const pos = () => model.root.position;
     model.root.position.copy(player.root.position); model.root.rotation.y = player.root.rotation.y; scene.add(model.root);
+    player.root.visible = false; // o próprio jogador é o Ravoryx
 
     const big = () => form === 'trex';
     const power = () => (S.stats().str + 8) * (level() >= 20 ? 1.17 : 1) * (big() ? 1.35 : 1);
@@ -790,11 +791,14 @@ window.G = window.G || {};
       if (target) {
         const e = target.g.position, d = Math.hypot(e.x - pl.x, e.z - pl.z) || 1;
         p.x = e.x - ((e.x - pl.x) / d) * gap; p.z = e.z - ((e.z - pl.z) / d) * gap; facing(target);
-      } else { p.x = pl.x + Math.sin(r) * 1.4; p.z = pl.z + Math.cos(r) * 1.4; model.root.rotation.y = r; }
+      } else { p.x = pl.x; p.z = pl.z; model.root.rotation.y = r; }
       G.World.collide(p, 0.4);
     }
     /* len em segundos; at: momentos (0..1) em que o golpe acerta */
-    function start(o) { o.t = 0; o.hits = (o.at || []).slice(); act = o; }
+    function start(o) {
+      o.t = 0; o.hits = (o.at || []).slice(); act = o;
+      player.locked = true; player.warp(pos()); player.root.rotation.y = model.root.rotation.y;
+    }
 
     function m1() {
       if (morph > 0 || (act && !(act.m1 && act.t > act.len * 0.65))) return;
@@ -808,7 +812,7 @@ window.G = window.G || {};
       else if (combo === 3) kind = 'heavy';
       else { kind = 'claw'; side = combo === 0 ? 1 : 0; }
       start({ m1: true, kind, side, spin, len: combo === 3 ? 0.6 : combo === 2 ? 0.55 : 0.36, at: [0.55],
-        onHit() { if (spin) around(range + 0.3, mult, 1.2); else front(range, mult, combo === 3 ? 1.6 : 0.3); ring(pos().x + Math.sin(model.root.rotation.y), pos().z + Math.cos(model.root.rotation.y), combo === 3 ? '#ffd23e' : '#b7f27a', spin ? range : 1.2); } });
+        onHit() { if (spin) around(range + 0.3, mult, 1.2); else front(range, mult, combo === 3 ? 1.6 : 0.3); ring(pos().x + Math.sin(model.root.rotation.y), pos().z + Math.cos(model.root.rotation.y), combo === 3 ? '#ffd23e' : '#6f9bff', spin ? range : 1.2); } });
     }
 
     function skill(i) {
@@ -825,13 +829,13 @@ window.G = window.G || {};
           const at = []; for (let n = 1; n <= 11; n++) at.push(n / 12);
           start({ kind: 'barrage', len: 1.8, at, onHit() { front(2.3, 0.32, 0.03); } });
         } else if (i === 1) {
-          const target = nearest(9), d = fwd(), from = { x: pos().x, z: pos().z };
+          const target = nearest(9), d = fwd(), from = { x: player.root.position.x, z: player.root.position.z };
           const to = target ? { x: target.g.position.x, z: target.g.position.z } : { x: player.root.position.x + d.x * 5, z: player.root.position.z + d.z * 5 };
           start({ kind: 'leap', len: 0.95, at: [0.97],
             move(k) { pos().x = from.x + (to.x - from.x) * k; pos().z = from.z + (to.z - from.z) * k; G.World.collide(pos(), 0.4); pos().y += Math.sin(k * Math.PI) * 3.2; },
-            onHit() { const p = pos(); around(4.5, 2.6, 2.2); ring(p.x, p.z, '#ffd23e', 4.5); ring(p.x, p.z, '#b7f27a', 2.8); pillar(p.x, p.z, '#cda86a'); } });
+            onHit() { const p = pos(); around(4.5, 2.6, 2.2); ring(p.x, p.z, '#ffd23e', 4.5); ring(p.x, p.z, '#6f9bff', 2.8); pillar(p.x, p.z, '#cda86a'); } });
         } else if (i === 2) {
-          place(null); model.root.rotation.y = player.root.rotation.y;
+          place(null);
           let victim = null;
           start({ kind: 'dash', len: 0.8,
             move(k, dt, a) {
@@ -849,7 +853,7 @@ window.G = window.G || {};
             end() { release(victim); } });
         } else {
           place(nearest(4), 1.3);
-          start({ kind: 'tail', spin: 2, len: 0.85, at: [0.3, 0.75], onHit() { around(4.2, 1.2, 1.8); ring(pos().x, pos().z, '#b7f27a', 4); } });
+          start({ kind: 'tail', spin: 2, len: 0.85, at: [0.3, 0.75], onHit() { around(4.2, 1.2, 1.8); ring(pos().x, pos().z, '#6f9bff', 4); } });
         }
       } else if (i === 0) {
         const victim = nearest(7); place(victim, 2.0); hold(victim);
@@ -895,7 +899,7 @@ window.G = window.G || {};
       if (morphCd > 0 || act || morph > 0) return;
       morph = 1.4; morphCd = 4; removeMini();
       ui.toast(form === 'hybrid' ? 'DESPERTAR PRIMITIVO!' : 'Forma híbrida');
-      const p = pos(); pillar(p.x, p.z, '#b7f27a'); ring(p.x, p.z, '#ffd23e', 5);
+      const p = pos(); pillar(p.x, p.z, '#6f9bff'); ring(p.x, p.z, '#ffd23e', 5);
     }
     function swap() {
       const old = model, p = old.root.position;
@@ -903,7 +907,7 @@ window.G = window.G || {};
       model = form === 'trex' ? trex() : hybrid();
       model.root.position.copy(p); model.root.rotation.y = old.root.rotation.y;
       scene.remove(old.root); dispose(old); scene.add(model.root);
-      ring(p.x, p.z, '#fff1c4', 6); ring(p.x, p.z, '#3f9142', 4); pillar(p.x, p.z, '#ffd23e');
+      ring(p.x, p.z, '#fff1c4', 6); ring(p.x, p.z, '#2b55c8', 4); pillar(p.x, p.z, '#ffd23e');
     }
 
     function spawnMini() {
@@ -945,43 +949,47 @@ window.G = window.G || {};
         updateMini(dt);
         const p = pos(), pl = player.root.position;
         const st = { walk: 0, phase };
+        if (!act) {
+          // copia o jogador (posição, direção e pulo) e anima os passos
+          const moved = Math.hypot(pl.x - p.x, pl.z - p.z), v = dt > 0 ? Math.min(moved, 1) / dt : 0;
+          phase += Math.min(moved, 0.5) * (big() ? 1.7 : 2.6);
+          st.walk = Math.min(1, v / 2.5); st.phase = phase;
+          p.x = pl.x; p.y = pl.y; p.z = pl.z;
+        }
         if (morph > 0) {
           const before = morph; morph -= dt;
           if (before > 0.7 && morph <= 0.7) swap();
           const k = morph > 0.7 ? (morph - 0.7) / 0.7 : 1 - Math.max(0, morph) / 0.7;
-          model.root.scale.setScalar(0.25 + 0.75 * k); model.root.rotation.y += dt * 14 * (1 - k);
-          model.root.position.y = G.World.groundY(p.x, p.z) + (1 - k) * 1.2;
-          if (morph <= 0) model.root.scale.setScalar(1);
+          model.root.scale.setScalar(0.25 + 0.75 * k); model.root.rotation.y = player.root.rotation.y + (1 - k) * 9;
+          model.root.position.y = pl.y + (1 - k) * 1.2;
+          if (morph <= 0) { model.root.scale.setScalar(1); model.root.rotation.y = player.root.rotation.y; }
           st.kind = big() ? 'roar' : null; st.a = k;
         } else if (act) {
           act.t += dt;
           const k = Math.min(1, act.t / act.len), cur = act;
           p.y = G.World.groundY(p.x, p.z);
           if (cur.move) cur.move(k, dt, cur);
+          player.warp(p);
           const k2 = Math.min(1, cur.t / cur.len);
           while (cur.hits.length && k2 >= cur.hits[0]) { cur.hits.shift(); cur.onHit(); }
           if (cur.spin) model.root.rotation.y += dt * (Math.PI * 2 * (cur.spin === 2 ? 2 : 1)) / cur.len;
+          else player.root.rotation.y = model.root.rotation.y;
           st.kind = cur.kind; st.side = cur.side; st.a = Math.sin(k2 * Math.PI);
-          if (k2 >= 1) { if (cur.end) cur.end(); act = null; }
-        } else {
-          const r = player.root.rotation.y, side = big() ? 2.4 : 1.2, back = big() ? 1.6 : 0.5;
-          const x = pl.x + Math.cos(r) * side - Math.sin(r) * back, z = pl.z - Math.sin(r) * side - Math.cos(r) * back;
-          const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-          if (d > 14) { p.x = x; p.z = z; }
-          else if (d > 0.25) {
-            const v = Math.min(d * 4, 8.5) * dt;
-            p.x += (dx / d) * v; p.z += (dz / d) * v; G.World.collide(p, 0.4);
-            phase += v * (big() ? 1.8 : 3); st.walk = Math.min(1, d); st.phase = phase;
+          if (k2 >= 1) {
+            if (cur.end) cur.end();
+            act = null; player.locked = false;
+            p.y = G.World.groundY(p.x, p.z); player.warp(p); model.root.rotation.y = player.root.rotation.y;
           }
-          const face = d > 0.6 ? Math.atan2(dx, dz) : r;
-          model.root.rotation.y += Math.atan2(Math.sin(face - model.root.rotation.y), Math.cos(face - model.root.rotation.y)) * Math.min(1, dt * 9);
-          p.y = G.World.groundY(p.x, p.z);
+        } else {
+          model.root.rotation.y = player.root.rotation.y;
         }
+        G.camExtra = big() ? 3.2 : 0;
         model.pose(t, st);
       },
       dispose() {
         if (act && act.end) { const a = act; act = null; if (a.kind !== 'roar') a.end(); }
         removeMini(); scene.remove(model.root); dispose(model);
+        player.root.visible = true; player.locked = false; G.camExtra = 0;
       }
     };
   };
@@ -996,7 +1004,7 @@ G.SPIRITS = {
   raro: { name: 'Koi Celeste', special: 'Maré Curativa', desc: 'Recupera 40% da vida', dmg: 10, rate: 1.2, cd: 16, color: '#4ea8ff' },
   epico: { name: 'Kasa Ventania', special: 'Redemoinho', desc: 'Arremessa os inimigos', dmg: 13, rate: 1.1, cd: 13, color: '#b66bff' },
   lendario: { name: 'Tengu Trovão', special: 'Queda de Raio', desc: 'Raio forte em quem estiver perto', dmg: 17, rate: 1.0, cd: 13, color: '#ffd23e' },
-  mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#8fdc5a' },
+  mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#5b8cff' },
   cromatico: { name: 'Kitsune Prisma', special: 'Aurora', desc: 'Dano enorme em área e cura total', dmg: 28, rate: 0.75, cd: 20, color: '#7dfff0' }
 };
 
@@ -1224,9 +1232,11 @@ G.Player = function (scene) {
   return {
     root,
     spdMult: 1,
+    locked: false,
+    warp(v) { root.position.copy(v); vy = 0; grounded = true; },
     guarding: false,
     get airborne() { return !grounded; },
-    jump() { if (grounded && !punch) { vy = JUMP; grounded = false; } },
+    jump() { if (grounded && !punch && !this.locked) { vy = JUMP; grounded = false; } },
     /* devolve o golpe: {power, range}; o terceiro da sequência é um chute */
     punch() {
       if (punch && punch.t < punch.len * 0.7) return null;
@@ -1250,7 +1260,7 @@ G.Player = function (scene) {
       bag.visible = c.bag === 'Sim';
     },
     update(dt, move, running) {
-      const mag = Math.min(1, Math.hypot(move.x, move.z));
+      const mag = this.locked ? 0 : Math.min(1, Math.hypot(move.x, move.z));
       const slow = this.guarding ? 0.35 : punch ? 0.3 : 1;
       const target = mag * (running ? RUN : WALK) * slow * this.spdMult;
       speed += (target - speed) * Math.min(1, dt * 10);
@@ -1262,7 +1272,8 @@ G.Player = function (scene) {
         G.World.collide(p, RADIUS);
       } else speed *= Math.max(0, 1 - dt * 10);
       const floor = G.World.groundY(p.x, p.z);
-      if (grounded) p.y += (floor - p.y) * Math.min(1, dt * 15);
+      if (this.locked) { /* o golpe controla a altura */ }
+      else if (grounded) p.y += (floor - p.y) * Math.min(1, dt * 15);
       else {
         vy -= GRAV * dt; p.y += vy * dt; air += dt;
         if (p.y <= floor && vy < 0) { p.y = floor; grounded = true; vy = 0; land = 0.24; air = 0; }
@@ -1404,7 +1415,7 @@ G.FollowCamera = function (camera, player) {
       const p = player.root.position;
       focus.lerp(p, Math.min(1, dt * 12));
       const portrait = camera.aspect < 1;
-      const max = portrait ? 7.2 : 6;
+      const max = (portrait ? 7.2 : 6) + (G.camExtra || 0);
       const hx = Math.sin(yaw) * Math.cos(pitch), hz = Math.cos(yaw) * Math.cos(pitch);
       let free = max;
       for (let d = 0.6; d <= max; d += 0.2) {
@@ -2083,6 +2094,9 @@ G.UI = function (hooks) {
       if (rex) { const i = rex.morphInfo; sp.textContent = i.lock ? '🔒 M15' : i.label; sp.style.opacity = i.lock || i.cd > 0 ? 0.45 : 1; }
       const hitBtn = $('btn-punch'), label = rex ? 'M1' : 'SOCO';
       if (hitBtn.textContent !== label) hitBtn.textContent = label;
+      const rexSlot = S.data.slots[S.data.active] === 'mitico';
+      const sum = $('btn-summon'), sumText = rexSlot ? (rex ? 'VOLTAR' : 'VIRAR DINO') : 'INVOCAR';
+      if (sum.textContent !== sumText) sum.textContent = sumText;
       const id = combat.spiritId, mb = $('mastery');
       mb.hidden = !id;
       if (id) {
