@@ -32,7 +32,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #hp span{position:relative;display:block;text-align:center;line-height:16px}
 #mastery{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 58px);width:170px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000}
 #mastery div{height:6px;background:#000a;border-radius:3px;overflow:hidden;margin-top:3px}
-#mastery i{display:block;height:100%;background:#5b8cff}
+#mastery i{display:block;height:100%;background:#ff5a4f}
 #skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-auto-flow:column;gap:9px;pointer-events:auto}
 #skills button{width:62px;height:62px;border-radius:14px;border:2px solid #ffd34d;background:#b8430fdd;color:#fff;font:800 10px -apple-system,system-ui,sans-serif;touch-action:none}
 #mission{position:absolute;left:calc(env(safe-area-inset-left) + 12px);right:12px;top:calc(env(safe-area-inset-top) + 92px);font-size:12px;font-weight:700;color:#ffd23e;text-shadow:0 1px 3px #000}
@@ -150,12 +150,79 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 1.1: transformação</p>
+  <p class="tag">Versão 1.2: sons e novo visual</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Efeitos sonoros sintetizados na hora (originais, sem arquivos). */
+window.G = window.G || {};
+(function () {
+  let ctx = null, noise = null, on = true;
+  const last = {};
+  try { on = localStorage.getItem('moriakari-som') !== 'off'; } catch (_) {}
+  function init() {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    if (!ctx) {
+      ctx = new A();
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state !== 'running') ctx.resume();
+  }
+  // o iPhone só libera áudio depois de um toque
+  ['pointerdown', 'touchend', 'click'].forEach((n) => document.addEventListener(n, init, true));
+  function env(vol, start, len) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, start); g.gain.exponentialRampToValueAtTime(0.001, start + len);
+    g.connect(ctx.destination); return g;
+  }
+  function tone(type, from, to, len, vol, delay) {
+    const s = ctx.currentTime + (delay || 0), o = ctx.createOscillator();
+    o.type = type; o.frequency.setValueAtTime(from, s); o.frequency.exponentialRampToValueAtTime(to, s + len);
+    o.connect(env(vol, s, len)); o.start(s); o.stop(s + len);
+  }
+  function hiss(freq, len, vol, delay, kind) {
+    const s = ctx.currentTime + (delay || 0), src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    src.buffer = noise; f.type = kind || 'lowpass'; f.frequency.value = freq;
+    src.connect(f); f.connect(env(vol, s, len)); src.start(s); src.stop(s + len);
+  }
+  const notes = (list, step, type, vol) => list.forEach((f, i) => tone(type, f, f * 1.01, 0.28, vol, i * step));
+  const SOUNDS = {
+    swing: () => hiss(1800, 0.13, 0.25, 0, 'bandpass'),
+    hit: () => { tone('square', 170, 60, 0.1, 0.16); hiss(900, 0.09, 0.3); },
+    hurt: () => tone('sawtooth', 260, 90, 0.22, 0.18),
+    jump: () => tone('sine', 220, 520, 0.16, 0.2),
+    guard: () => { tone('triangle', 900, 700, 0.09, 0.14); },
+    coin: () => notes([988, 1319], 0.07, 'square', 0.07),
+    level: () => notes([523, 659, 784, 1047], 0.09, 'square', 0.1),
+    mission: () => notes([659, 784, 988], 0.11, 'triangle', 0.2),
+    summon: () => { tone('sine', 180, 720, 0.45, 0.2); hiss(2500, 0.4, 0.12, 0, 'highpass'); },
+    fire: () => { hiss(700, 0.45, 0.35); tone('sawtooth', 140, 55, 0.35, 0.1); },
+    acid: () => { tone('sine', 700, 160, 0.22, 0.18); hiss(3000, 0.2, 0.1, 0.02, 'highpass'); },
+    stomp: () => { tone('sine', 120, 30, 0.45, 0.5); hiss(300, 0.4, 0.5); },
+    roar: () => { tone('sawtooth', 150, 55, 1.1, 0.26); tone('sawtooth', 157, 60, 1.1, 0.2); hiss(500, 1, 0.3); },
+    transform: () => { tone('sawtooth', 80, 640, 1, 0.14); notes([392, 523, 784], 0.25, 'triangle', 0.18); },
+    tick: () => tone('square', 700, 650, 0.035, 0.07),
+    reveal: () => notes([523, 784, 1047], 0.13, 'triangle', 0.22),
+    chroma: () => { tone('sine', 60, 900, 0.9, 0.2); hiss(400, 0.7, 0.4, 0.8); notes([523, 659, 784, 1047, 1319, 1568, 2093], 0.12, 'triangle', 0.18); [523, 659, 784].forEach((f) => tone('sawtooth', f, f, 1.8, 0.06, 1.5)); }
+  };
+  G.sfx = function (name) {
+    if (!on || !ctx || !SOUNDS[name]) return;
+    const now = ctx.currentTime;
+    if (now - (last[name] || -1) < 0.06) return; // evita empilhar o mesmo som
+    last[name] = now; SOUNDS[name]();
+  };
+  G.sound = {
+    get on() { return on; },
+    toggle() { on = !on; try { localStorage.setItem('moriakari-som', on ? 'on' : 'off'); } catch (_) {} if (on) { init(); G.sfx('coin'); } return on; }
+  };
+})();
+</script>
 <script>
 /* Progresso salvo (moedas, nível, clã, 3 slots) e sorteios. */
 window.G = window.G || {};
@@ -177,7 +244,7 @@ G.Store = (function () {
     { name: 'Tsukishiro', chance: 10, bonus: '+50% de moedas', coin: 1.5 }
   ];
   const SPIN = 2500, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, mastery: {} };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, mastery: {}, mut: [false, false, false], pendingMut: false };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) Object.keys(data).forEach((k) => { if (s[k] !== undefined) data[k] = s[k]; });
@@ -209,7 +276,8 @@ G.Store = (function () {
   const clan = () => CLANS.find((c) => c.name === data.clan) || {};
 
   return {
-    data, save, need, mastery, masteryNeed, addMastery, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
+    data, save, mutated: () => data.slots[data.active] === 'mitico' && !!data.mut[data.active],
+    need, mastery, masteryNeed, addMastery, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
     spinCost: () => (data.freeSpirit ? 0 : SPIN),
     clanCost: () => (data.freeClan ? 0 : CLAN_SPIN),
     /* o resultado é decidido e salvo ANTES de qualquer animação */
@@ -219,13 +287,14 @@ G.Store = (function () {
       const id = pick(RARITY, random()).id;
       const before = data.coins;
       data.coins -= cost; data.freeSpirit = false;
+      const mut = id === 'mitico' && random() < 0.02; // Mutação Abissal
       const free = data.slots.indexOf(null);
-      if (free >= 0) { data.slots[free] = id; if (!data.slots[data.active]) data.active = free; }
-      else data.pending = id;
+      if (free >= 0) { data.slots[free] = id; data.mut[free] = mut; if (!data.slots[data.active]) data.active = free; }
+      else { data.pending = id; data.pendingMut = mut; }
       save();
-      return { id, before, after: data.coins, slot: free };
+      return { id, mut, before, after: data.coins, slot: free };
     },
-    replace(i) { if (!data.pending) return; data.slots[i] = data.pending; data.pending = null; save(); },
+    replace(i) { if (!data.pending) return; data.slots[i] = data.pending; data.mut[i] = data.pendingMut; data.pending = null; save(); },
     discard() { data.pending = null; save(); },
     spinClan() {
       const cost = data.freeClan ? 0 : CLAN_SPIN;
@@ -587,26 +656,31 @@ G.makeHuman = function (o) {
 /* RAVORYX: modelos 3D (híbrido, T-Rex, Mini Dino), animações e golpes. */
 window.G = window.G || {};
 (function () {
-  let scaleTex = null;
-  function scales() {
-    if (scaleTex) return scaleTex;
+  const texCache = {};
+  function scales(striped) {
+    if (texCache[striped]) return texCache[striped];
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = 'rgba(0,0,0,.38)'; x.lineWidth = 2;
+    x.strokeStyle = 'rgba(0,0,0,.3)'; x.lineWidth = 2;
     for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) { x.beginPath(); x.arc(i * 8 + (j % 2) * 4, j * 8, 5, 0, Math.PI); x.stroke(); }
-    scaleTex = new THREE.CanvasTexture(c);
-    scaleTex.wrapS = scaleTex.wrapT = THREE.RepeatWrapping; scaleTex.repeat.set(2, 2);
-    return scaleTex;
+    if (striped) {
+      x.fillStyle = 'rgba(30,4,12,.72)';
+      for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 12, 0); x.lineTo(i * 32 + 4, 78); x.fill(); }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
+    return (texCache[striped] = t);
   }
   function kit() {
     const materials = [];
-    const M = (color, skin) => {
+    const M = (color, skin, striped) => {
       const m = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.12, transparent: true });
-      if (skin) m.map = scales();
+      if (skin) m.map = scales(!!striped);
       materials.push(m); return m;
     };
-    const mats = { green: M('#2b55c8', true), yellow: M('#f2c83c', true), claw: M('#f4efe0'), mouth: M('#8d1f35'), eye: M('#ff9a1f'), dark: M('#0c1430') };
+    const mut = G.mutPreview !== undefined && G.mutPreview !== null ? G.mutPreview : G.Store.mutated();
+    const mats = mut ? { green: M('#1d1a33', true, true), yellow: M('#2fc4b4', true), claw: M('#c9fbff'), tooth: M('#f4ffff'), mouth: M('#3a0f52'), eye: M('#7dfff0'), dark: M('#07040f') } : { green: M('#b3262e', true, true), yellow: M('#e8b9a4', true), claw: M('#26222b'), tooth: M('#f4efe0'), mouth: M('#5c1020'), eye: M('#ffb01f'), dark: M('#160a10') };
     const add = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; p.add(o); return o; };
     const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); p.add(g); return g; };
     const ball = (p, r, m, x, y, z, sx, sy, sz) => { const o = add(p, new THREE.SphereGeometry(r, 12, 10), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; };
@@ -624,42 +698,50 @@ window.G = window.G || {};
       }
       return segs;
     }
-    return { materials, mats, grp, ball, cyl, cone, box, tail };
+    return { M, materials, mats, grp, ball, cyl, cone, box, tail };
   }
 
-  /* híbrido: altura ~1,9, pés em y=0 */
-  function hybrid() {
-    const k = kit(), { grp, ball, cyl, cone, mats } = k;
+  /* híbrido: a pessoa (rosto, cabelo e roupa do jogador) com braços, pés e cauda de dino */
+  function hybrid(look) {
+    const k = kit(), { grp, ball, cyl, cone, box, mats, M } = k;
+    const c = look || { skin: '#e8b592', hair: '#8a2a20', coat: '#c8b28e', pants: '#3a3a40' };
+    const skin = M(c.skin), hair = M(c.hair), coat = M(c.coat), pants = M(c.pants);
     const root = new THREE.Group(), body = grp(root);
     const torso = grp(body, 0, 0.92, 0);
-    cyl(torso, 0.31, 0.2, 0.68, mats.green, 0, 0.34, 0).scale.z = 0.75;
-    ball(torso, 0.21, mats.yellow, 0, 0.3, 0.1, 0.85, 1.45, 0.6);
-    ball(body, 0.22, mats.green, 0, 0.93, 0, 1, 0.8, 0.85);
-    const head = grp(torso, 0, 0.84, 0.04);
-    cyl(torso, 0.13, 0.16, 0.2, mats.green, 0, 0.7, 0.02);
-    ball(head, 0.2, mats.green, 0, 0.03, 0);
-    ball(head, 0.14, mats.green, 0, 0.03, 0.22, 0.95, 0.65, 1.5);
-    const jaw = grp(head, 0, -0.06, 0.06);
-    ball(jaw, 0.12, mats.yellow, 0, -0.03, 0.17, 0.9, 0.45, 1.55);
-    [-0.07, 0, 0.07].forEach((x) => cone(head, 0.022, 0.07, mats.claw, x, -0.07, 0.36, Math.PI));
-    [-0.13, 0.13].forEach((x) => { ball(head, 0.045, mats.eye, x, 0.09, 0.15); ball(head, 0.022, mats.dark, x * 1.14, 0.09, 0.18); });
+    cyl(torso, 0.31, 0.21, 0.66, coat, 0, 0.33, 0).scale.z = 0.72;
+    [-0.13, 0.13].forEach((x) => box(torso, 0.13, 0.1, 0.03, coat, x, 0.42, 0.21));
+    cyl(body, 0.23, 0.22, 0.09, mats.dark, 0, 0.93, 0).scale.z = 0.75;
+    cyl(body, 0.22, 0.2, 0.16, pants, 0, 0.84, 0).scale.z = 0.75;
+    const head = grp(torso, 0, 0.86, 0.02);
+    cyl(torso, 0.08, 0.09, 0.14, skin, 0, 0.7, 0.01);
+    ball(head, 0.2, skin, 0, 0.02, 0);
+    ball(head, 0.21, hair, 0, 0.09, -0.04, 1, 0.8, 1);
+    [[-0.13, 0.22, 0.6], [-0.04, 0.27, 0.2], [0.07, 0.27, -0.25], [0.15, 0.2, -0.7]].forEach((h) => { cone(head, 0.07, 0.22, hair, h[0], h[1], -0.02, -0.25).rotation.z = h[2]; });
+    [-0.19, 0.19].forEach((x) => { cone(head, 0.045, 0.15, skin, x * 1.12, 0.03, 0).rotation.z = -x * 6; });
+    [-0.075, 0.075].forEach((x) => { box(head, 0.05, 0.03, 0.02, mats.eye, x, 0.04, 0.19); box(head, 0.015, 0.035, 0.02, mats.dark, x, 0.04, 0.2); });
+    const jaw = grp(head, 0, -0.07, 0.1);
+    box(jaw, 0.11, 0.028, 0.03, mats.tooth, 0, 0, 0.085);
     const arms = [-1, 1].map((s) => {
-      const sh = grp(torso, s * 0.37, 0.56, 0);
-      ball(sh, 0.12, mats.green);
-      cyl(sh, 0.095, 0.075, 0.34, mats.green, 0, -0.17, 0);
+      const sh = grp(torso, s * 0.37, 0.55, 0);
+      ball(sh, 0.12, coat);
+      cyl(sh, 0.1, 0.09, 0.2, coat, 0, -0.1, 0);
+      cyl(sh, 0.078, 0.072, 0.2, mats.green, 0, -0.26, 0);
       const elbow = grp(sh, 0, -0.34, 0);
-      cyl(elbow, 0.08, 0.07, 0.3, mats.green, 0, -0.15, 0);
-      ball(elbow, 0.1, mats.yellow, 0, -0.33, 0.01);
-      [-0.065, 0, 0.065].forEach((x) => cone(elbow, 0.026, 0.2, mats.claw, x, -0.45, 0.07, Math.PI - 0.55));
+      cyl(elbow, 0.092, 0.072, 0.3, mats.green, 0, -0.15, 0);
+      for (let i = 0; i < 4; i++) { const f = cone(elbow, 0.05, 0.24 - i * 0.025, mats.green, s * 0.09, -0.04 - i * 0.07, -0.06, -2.3); f.scale.x = 0.35; }
+      ball(elbow, 0.1, mats.green, 0, -0.33, 0.01);
+      [-0.065, 0, 0.065].forEach((x) => cone(elbow, 0.028, 0.21, mats.claw, x, -0.45, 0.07, Math.PI - 0.55));
       return { sh, elbow };
     });
     const legs = [-1, 1].map((s) => {
-      const hip = grp(body, s * 0.17, 0.92, 0);
-      cyl(hip, 0.14, 0.095, 0.46, mats.green, 0, -0.22, 0.04).rotation.x = -0.18;
-      const knee = grp(hip, 0, -0.43, 0.08);
-      cyl(knee, 0.085, 0.07, 0.42, mats.green, 0, -0.19, -0.05).rotation.x = 0.28;
-      ball(knee, 0.11, mats.yellow, 0, -0.43, 0.03, 1, 0.6, 1.4);
+      const hip = grp(body, s * 0.16, 0.92, 0);
+      cyl(hip, 0.14, 0.115, 0.46, pants, 0, -0.22, 0.03).rotation.x = -0.12;
+      const knee = grp(hip, 0, -0.43, 0.06);
+      cyl(knee, 0.12, 0.105, 0.2, pants, 0, -0.08, -0.01);
+      cyl(knee, 0.07, 0.06, 0.3, mats.green, 0, -0.29, -0.04).rotation.x = 0.22;
+      ball(knee, 0.11, mats.green, 0, -0.43, 0.03, 1, 0.6, 1.4);
       [-0.08, 0, 0.08].forEach((x) => cone(knee, 0.035, 0.17, mats.claw, x, -0.45, 0.22, Math.PI / 2));
+      cone(knee, 0.045, 0.2, mats.claw, -s * 0.09, -0.37, 0.14, 0.9);
       return { hip, knee };
     });
     const tail = k.tail(body, 0, 0.98, -0.12, 0.19, 0.19, 9);
@@ -701,10 +783,10 @@ window.G = window.G || {};
     ball(head, 0.33, mats.green, 0, 0.04, 0.02, 1, 0.9, 1);
     box(head, 0.4, 0.26, 0.62, mats.green, 0, 0.02, 0.45);
     box(head, 0.34, 0.03, 0.56, mats.mouth, 0, -0.12, 0.45);
-    for (let i = 0; i < 5; i++) [-0.16, 0.16].forEach((x) => cone(head, 0.028, 0.11, mats.claw, x, -0.17, 0.24 + i * 0.12, Math.PI));
+    for (let i = 0; i < 5; i++) [-0.16, 0.16].forEach((x) => cone(head, 0.028, 0.11, mats.tooth, x, -0.17, 0.24 + i * 0.12, Math.PI));
     const jaw = grp(head, 0, -0.16, 0.14);
     box(jaw, 0.34, 0.11, 0.6, mats.yellow, 0, -0.1, 0.3);
-    for (let i = 0; i < 4; i++) [-0.13, 0.13].forEach((x) => cone(jaw, 0.025, 0.09, mats.claw, x, -0.01, 0.2 + i * 0.12));
+    for (let i = 0; i < 4; i++) [-0.13, 0.13].forEach((x) => cone(jaw, 0.025, 0.09, mats.tooth, x, -0.01, 0.2 + i * 0.12));
     [-0.27, 0.27].forEach((x) => { ball(head, 0.07, mats.eye, x, 0.15, 0.2); ball(head, 0.035, mats.dark, x * 1.18, 0.15, 0.23); });
     const arms = [-0.36, 0.36].map((x) => {
       const a = grp(trunk, x, -0.12, 0.68);
@@ -762,7 +844,7 @@ window.G = window.G || {};
   G.Ravoryx = function (api) {
     const { scene, player, ui, near, damage, ring, pillar } = api;
     const S = G.Store, level = () => S.mastery('mitico').lv;
-    let form = 'hybrid', model = hybrid(), act = null, combo = 0, comboT = 0, phase = 0, t = 0, morph = 0, morphCd = 0, mini = null;
+    let form = 'hybrid', model = hybrid(player.look), act = null, combo = 0, comboT = 0, phase = 0, t = 0, morph = 0, morphCd = 0, mini = null;
     const cds = { hybrid: [0, 0, 0, 0], trex: [0, 0, 0, 0] };
     const pos = () => model.root.position;
     model.root.position.copy(player.root.position); model.root.rotation.y = player.root.rotation.y; scene.add(model.root);
@@ -812,7 +894,7 @@ window.G = window.G || {};
       else if (combo === 3) kind = 'heavy';
       else { kind = 'claw'; side = combo === 0 ? 1 : 0; }
       start({ m1: true, kind, side, spin, len: combo === 3 ? 0.6 : combo === 2 ? 0.55 : 0.36, at: [0.55],
-        onHit() { if (spin) around(range + 0.3, mult, 1.2); else front(range, mult, combo === 3 ? 1.6 : 0.3); ring(pos().x + Math.sin(model.root.rotation.y), pos().z + Math.cos(model.root.rotation.y), combo === 3 ? '#ffd23e' : '#6f9bff', spin ? range : 1.2); } });
+        onHit() { if (spin) around(range + 0.3, mult, 1.2); else front(range, mult, combo === 3 ? 1.6 : 0.3); ring(pos().x + Math.sin(model.root.rotation.y), pos().z + Math.cos(model.root.rotation.y), combo === 3 ? '#ffd23e' : '#ff8a6b', spin ? range : 1.2); } });
     }
 
     function skill(i) {
@@ -822,7 +904,7 @@ window.G = window.G || {};
       if (act || morph > 0) return ui.toast('Espere o golpe terminar');
       const fwd = () => ({ x: Math.sin(player.root.rotation.y), z: Math.cos(player.root.rotation.y) });
       if (form === 'trex' && i === 0 && !nearest(7)) return ui.toast('Chegue mais perto de um inimigo');
-      cds[form][i] = info.cd; ui.toast(info.name + '!');
+      cds[form][i] = info.cd; ui.toast(info.name + '!'); G.sfx(info.label === 'RUGIDO' ? 'roar' : info.label === 'PISADA' || info.label === 'SALTO' ? 'jump' : 'swing');
       if (form === 'hybrid') {
         if (i === 0) {
           const target = nearest(5); place(target, 1.1);
@@ -833,7 +915,7 @@ window.G = window.G || {};
           const to = target ? { x: target.g.position.x, z: target.g.position.z } : { x: player.root.position.x + d.x * 5, z: player.root.position.z + d.z * 5 };
           start({ kind: 'leap', len: 0.95, at: [0.97],
             move(k) { pos().x = from.x + (to.x - from.x) * k; pos().z = from.z + (to.z - from.z) * k; G.World.collide(pos(), 0.4); pos().y += Math.sin(k * Math.PI) * 3.2; },
-            onHit() { const p = pos(); around(4.5, 2.6, 2.2); ring(p.x, p.z, '#ffd23e', 4.5); ring(p.x, p.z, '#6f9bff', 2.8); pillar(p.x, p.z, '#cda86a'); } });
+            onHit() { G.sfx('stomp'); const p = pos(); around(4.5, 2.6, 2.2); ring(p.x, p.z, '#ffd23e', 4.5); ring(p.x, p.z, '#ff8a6b', 2.8); pillar(p.x, p.z, '#cda86a'); } });
         } else if (i === 2) {
           place(null);
           let victim = null;
@@ -853,7 +935,7 @@ window.G = window.G || {};
             end() { release(victim); } });
         } else {
           place(nearest(4), 1.3);
-          start({ kind: 'tail', spin: 2, len: 0.85, at: [0.3, 0.75], onHit() { around(4.2, 1.2, 1.8); ring(pos().x, pos().z, '#6f9bff', 4); } });
+          start({ kind: 'tail', spin: 2, len: 0.85, at: [0.3, 0.75], onHit() { around(4.2, 1.2, 1.8); ring(pos().x, pos().z, '#ff8a6b', 4); } });
         }
       } else if (i === 0) {
         const victim = nearest(7); place(victim, 2.0); hold(victim);
@@ -866,7 +948,7 @@ window.G = window.G || {};
           end() { if (victim.dead <= 0) { release(victim); damage(victim, 1, 7, pos()); } else release(victim); ring(victim.g.position.x, victim.g.position.z, '#ffd23e', 2.5); } });
       } else if (i === 1) {
         place(nearest(6), 2);
-        start({ kind: 'stomp', len: 1.15, at: [0.72], onHit() { const p = pos(); around(6.5, 3.2, 1.5, p, (e) => { e.stun = 1.2; }); ring(p.x, p.z, '#ffd23e', 6.5); ring(p.x, p.z, '#cda86a', 4); } });
+        start({ kind: 'stomp', len: 1.15, at: [0.72], onHit() { G.sfx('stomp'); const p = pos(); around(6.5, 3.2, 1.5, p, (e) => { e.stun = 1.2; }); ring(p.x, p.z, '#ffd23e', 6.5); ring(p.x, p.z, '#cda86a', 4); } });
       } else if (i === 2) {
         place(null);
         start({ kind: 'roar', len: 1.5, at: [0.35, 0.55, 0.75],
@@ -897,17 +979,18 @@ window.G = window.G || {};
     function transform() {
       if (level() < 15) return ui.toast('Despertar Primitivo libera na Mastery 15');
       if (morphCd > 0 || act || morph > 0) return;
-      morph = 1.4; morphCd = 4; removeMini();
+      morph = 1.4; morphCd = 4; removeMini(); G.sfx('transform');
       ui.toast(form === 'hybrid' ? 'DESPERTAR PRIMITIVO!' : 'Forma híbrida');
-      const p = pos(); pillar(p.x, p.z, '#6f9bff'); ring(p.x, p.z, '#ffd23e', 5);
+      const p = pos(); pillar(p.x, p.z, '#ff8a6b'); ring(p.x, p.z, '#ffd23e', 5);
     }
     function swap() {
       const old = model, p = old.root.position;
       form = form === 'hybrid' ? 'trex' : 'hybrid';
-      model = form === 'trex' ? trex() : hybrid();
+      model = form === 'trex' ? trex() : hybrid(player.look);
       model.root.position.copy(p); model.root.rotation.y = old.root.rotation.y;
       scene.remove(old.root); dispose(old); scene.add(model.root);
-      ring(p.x, p.z, '#fff1c4', 6); ring(p.x, p.z, '#2b55c8', 4); pillar(p.x, p.z, '#ffd23e');
+      G.sfx('roar');
+      ring(p.x, p.z, '#fff1c4', 6); ring(p.x, p.z, '#c8262e', 4); pillar(p.x, p.z, '#ffd23e');
     }
 
     function spawnMini() {
@@ -1004,7 +1087,7 @@ G.SPIRITS = {
   raro: { name: 'Koi Celeste', special: 'Maré Curativa', desc: 'Recupera 40% da vida', dmg: 10, rate: 1.2, cd: 16, color: '#4ea8ff' },
   epico: { name: 'Kasa Ventania', special: 'Redemoinho', desc: 'Arremessa os inimigos', dmg: 13, rate: 1.1, cd: 13, color: '#b66bff' },
   lendario: { name: 'Tengu Trovão', special: 'Queda de Raio', desc: 'Raio forte em quem estiver perto', dmg: 17, rate: 1.0, cd: 13, color: '#ffd23e' },
-  mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#5b8cff' },
+  mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#ff5a4f' },
   cromatico: { name: 'Kitsune Prisma', special: 'Aurora', desc: 'Dano enorme em área e cura total', dmg: 28, rate: 0.75, cd: 20, color: '#7dfff0' }
 };
 
@@ -1236,7 +1319,7 @@ G.Player = function (scene) {
     warp(v) { root.position.copy(v); vy = 0; grounded = true; },
     guarding: false,
     get airborne() { return !grounded; },
-    jump() { if (grounded && !punch && !this.locked) { vy = JUMP; grounded = false; } },
+    jump() { if (grounded && !punch && !this.locked) { vy = JUMP; grounded = false; G.sfx('jump'); } },
     /* devolve o golpe: {power, range}; o terceiro da sequência é um chute */
     punch() {
       if (punch && punch.t < punch.len * 0.7) return null;
@@ -1246,7 +1329,9 @@ G.Player = function (scene) {
     },
     flinch() { hurt = 0.25; },
     reset() { root.position.set(1.5, 0, 10); root.rotation.y = Math.PI; vy = 0; air = 0; grounded = true; punch = null; },
+    look: null,
     setSkin(c) {
+      this.look = { skin: c.skin, hair: c.hair, coat: c.coat, pants: c.pants };
       [[skin, c.skin], [hair, c.hair], [coat, c.coat], [accent, c.accent], [pants, c.pants], [shoe, c.shoe]].forEach(([mat, v]) => mat.color.set(v));
       Object.keys(styles).forEach((n) => { styles[n].visible = n === c.hairStyle && !(c.acc === 'Chapéu' && n !== 'Rabo'); });
       Object.keys(tops).forEach((n) => { tops[n].visible = n === c.top; });
@@ -1377,7 +1462,7 @@ G.Controls = function (onRecenter) {
   ['jump', 'punch', 'summon', 'special', 'skill0', 'skill1', 'skill2', 'skill3'].forEach((n) =>
     $('btn-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push(n); }));
   const guard = $('btn-guard');
-  guard.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guard = true; guard.classList.add('on'); capture(guard, e); });
+  guard.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guard = true; G.sfx('guard'); guard.classList.add('on'); capture(guard, e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => guard.addEventListener(n, () => { state.guard = false; guard.classList.remove('on'); }));
   state.release = () => { resetStick(); lookId = null; state.guard = false; guard.classList.remove('on'); state.actions.length = 0; };
   $('btn-cam').addEventListener('pointerdown', (e) => { e.preventDefault(); onRecenter(); });
@@ -1535,7 +1620,7 @@ G.Combat = function (scene, player, ui) {
     if (grab || barrage > 0 || queued) return ui.toast('Espere o golpe terminar');
     const target = nearest(n === 1 ? 14 : 7);
     if (n !== 1 && !target) return ui.toast('Chegue mais perto de um inimigo');
-    skillCd[n] = info.cd; ui.toast(info.name + '!');
+    skillCd[n] = info.cd; ui.toast(info.name + '!'); G.sfx('fire');
     if (n === 0) { grab = { e: target, t: 1.6 }; target.held = 1.6; target.wind = 0; tick = 0; }
     else if (n === 1) { queued = 3; queueT = 0; }
     else { barrage = 2.2; target.held = 2.2; target.wind = 0; grab = null; tick = 0; }
@@ -1611,6 +1696,7 @@ G.Combat = function (scene, player, ui) {
   }
   function damageEnemy(en, dmg, knock, from) {
     if (en.dead > 0) return;
+    G.sfx('hit');
     masteryGain(1);
     en.hp -= dmg; en.flash = 0.15;
     const p = en.g.position, dx = p.x - from.x, dz = p.z - from.z, d = Math.hypot(dx, dz) || 1;
@@ -1619,8 +1705,10 @@ G.Combat = function (scene, player, ui) {
     if (en.hp <= 0) {
       en.dead = en.T.respawn; en.die = 0.7; en.life.visible = false; masteryGain(en.type === 'chefe' ? 100 : 20); ring(p.x, p.z, '#ffd23e', 2.5);
       ui.floating(p, '+' + S.coins(en.T.coins) + ' moedas', '#ffcc33');
+      G.sfx('coin');
       const done = G.Missions.kill(en.type);
       if (done) {
+        G.sfx(done.levelUp ? 'level' : 'mission');
         ui.toast('Missão concluída! +' + done.mission.xp + ' XP' + (done.levelUp ? ' • NÍVEL ' + S.data.level + '!' : ''));
         if (done.levelUp) hp = S.stats().hp;
       }
@@ -1639,6 +1727,7 @@ G.Combat = function (scene, player, ui) {
     if (!id) return ui.toast('Você ainda não tem um espírito. Abra o MENU e gire!');
     if (out) { const q = rex ? rex.group.position : spirit.group.position; ring(q.x, q.z, G.SPIRITS[spiritId].color, 1.5); return dismiss(); }
     spiritId = id; out = true; grow = 0;
+    G.sfx(id === 'mitico' ? 'transform' : 'summon');
     if (id === 'mitico') rex = G.Ravoryx({ scene, player, ui, near, damage: damageEnemy, ring, pillar });
     else { spirit = G.makeSpirit(id); spirit.group.position.copy(player.root.position); scene.add(spirit.group); }
     ring(player.root.position.x, player.root.position.z, G.SPIRITS[id].color, 3); pillar(player.root.position.x, player.root.position.z, G.SPIRITS[id].color);
@@ -1650,7 +1739,7 @@ G.Combat = function (scene, player, ui) {
     if (spiritId === 'comum') return;
     if (rex) return rex.transform();
     const sp = G.SPIRITS[spiritId], p = player.root.position, str = S.stats().str;
-    special = sp.cd; strike = 1;
+    special = sp.cd; strike = 1; G.sfx('summon');
     ui.toast(sp.special + '!');
     const area = (range, mult, knock, fx) => { ring(p.x, p.z, sp.color, range); near(range).forEach((e) => { if (fx) fx(e); damageEnemy(e, str * mult, knock, p); }); };
     if (spiritId === 'raro') { const max = S.stats().hp; hp = Math.min(max, hp + max * 0.4); ring(p.x, p.z, sp.color, 3); pillar(p.x, p.z, sp.color); }
@@ -1671,6 +1760,7 @@ G.Combat = function (scene, player, ui) {
     skillCd,
     get spiritId() { return out ? spiritId : null; },
     punch() {
+      G.sfx('swing');
       if (rex) return rex.m1();
       const hit = player.punch(); if (!hit) return;
       const p = player.root.position, r = player.root.rotation.y;
@@ -1914,11 +2004,12 @@ G.UI = function (hooks) {
     b.addEventListener('click', fn); return b;
   }
   const rarity = (id) => S.RARITY.find((r) => r.id === id);
-  function card(parent, id, extra) {
+  const nameOf = (id, mut) => G.SPIRITS[id].name + (mut ? ' Abissal' : '');
+  function card(parent, id, extra, mut) {
     const c = el(parent, 'div', 'card' + (id === 'cromatico' ? ' chroma' : ''));
     c.style.borderColor = rarity(id).color;
     el(c, 'small', null, rarity(id).name).style.color = rarity(id).color;
-    el(c, 'b', null, G.SPIRITS[id].name);
+    el(c, 'b', null, nameOf(id, mut));
     if (extra) el(c, 'span', null, G.SPIRITS[id].special + ': ' + G.SPIRITS[id].desc);
     return c;
   }
@@ -1943,6 +2034,7 @@ G.UI = function (hooks) {
     btn(content, 'GIRAR ESPÍRITO', spiritRoll);
     btn(content, 'GIRAR CLÃ', clanRoll);
     btn(content, 'PERSONALIZAR', () => { menu.hidden = true; hooks.customize(); });
+    const snd = btn(content, G.sound.on ? 'SOM: LIGADO' : 'SOM: DESLIGADO', () => { snd.textContent = G.sound.toggle() ? 'SOM: LIGADO' : 'SOM: DESLIGADO'; });
     btn(content, 'VOLTAR AO JOGO', close, 'primary');
   }
   function close() { if (busy) return; menu.hidden = true; hooks.close(); }
@@ -1952,7 +2044,7 @@ G.UI = function (hooks) {
     S.data.slots.forEach((id, i) => {
       el(content, 'h3', null, 'Slot ' + (i + 1));
       if (!id) return el(content, 'div', 'card empty', 'Vazio');
-      card(content, id, true);
+      card(content, id, true, S.data.mut[i]);
       const on = S.data.active === i;
       const m = S.mastery(id);
       el(content, 'div', 'xp').appendChild(document.createElement('i')).style.width = (m.lv >= 20 ? 100 : (m.xp / S.masteryNeed(m.lv)) * 100) + '%';
@@ -1978,6 +2070,7 @@ G.UI = function (hooks) {
     void strip.offsetHeight;
     strip.style.transition = 'transform 3.4s cubic-bezier(.12,.7,.1,1)';
     strip.style.transform = 'translateY(' + -(STOP - 1) * H + 'px)';
+    [0, 90, 190, 300, 420, 550, 700, 870, 1060, 1280, 1540, 1850, 2230, 2700, 3300].forEach((ms) => setTimeout(() => G.sfx('tick'), ms));
     setTimeout(done, 3800);
   }
 
@@ -1985,6 +2078,7 @@ G.UI = function (hooks) {
     screen('GIRAR ESPÍRITO', true);
     const cost = S.spinCost(), odds = el(content, 'div', 'odds');
     S.RARITY.forEach((r) => { const x = el(odds, 'div'); x.style.color = r.color; el(x, 'span', null, r.name + ': ' + G.SPIRITS[r.id].name); el(x, 'b', null, r.chance + '%'); });
+    el(content, 'p', 'note', 'Ravoryx tem 2% de chance de vir com a Mutação Abissal.');
     if (result && result.id) el(content, 'p', 'note', 'Saldo: ' + fmt(result.before) + ' → ' + fmt(result.after));
     else el(content, 'p', 'note', cost ? 'Saldo: ' + fmt(S.data.coins) + ' → ' + (S.data.coins >= cost ? fmt(S.data.coins - cost) + ' depois do giro' : 'faltam ' + fmt(cost - S.data.coins)) : 'Seu primeiro giro é grátis!');
     const go = btn(content, cost ? 'GIRAR (' + fmt(cost) + ')' : 'GIRAR GRÁTIS', () => {
@@ -2003,28 +2097,30 @@ G.UI = function (hooks) {
     if (chroma) { el(box, 'div', 'dim'); el(box, 'div', 'flash'); }
     const top = el(box, 'div', 'title');
     el(top, 'div', 'rank', info.name.toUpperCase()).style.color = info.color;
-    el(top, 'div', 'name', G.SPIRITS[r.id].name);
+    el(top, 'div', 'name', nameOf(r.id, r.mut));
+    if (r.mut) el(top, 'div', 'rank', 'MUTAÇÃO!');
     el(box, 'p', 'note', 'Saldo: ' + fmt(r.before) + ' → ' + fmt(r.after) + (r.slot >= 0 ? ' • Guardado no slot ' + (r.slot + 1) : ' • Slots cheios'));
     const go = btn(box, 'CONTINUAR', () => {
       box.hidden = true; busy = false; hooks.stopReveal(); hooks.changed();
       if (S.data.pending) replaceScreen(); else spiritRoll(r);
     }, 'primary continue');
     go.style.animationDelay = chroma ? '3.2s' : '.8s';
-    hooks.reveal(r.id);
+    G.sfx(chroma ? 'chroma' : 'reveal');
+    G.mutPreview = !!r.mut; hooks.reveal(r.id); G.mutPreview = null;
   }
 
   function replaceScreen() {
     screen('SLOTS CHEIOS');
-    el(content, 'p', 'note', 'Novo espírito:'); card(content, S.data.pending, true);
+    el(content, 'p', 'note', 'Novo espírito:'); card(content, S.data.pending, true, S.data.pendingMut);
     el(content, 'p', 'note', 'Qual você quer substituir?');
-    S.data.slots.forEach((id, i) => { card(content, id); btn(content, 'SUBSTITUIR SLOT ' + (i + 1), () => confirmScreen(i)); });
+    S.data.slots.forEach((id, i) => { card(content, id, false, S.data.mut[i]); btn(content, 'SUBSTITUIR SLOT ' + (i + 1), () => confirmScreen(i)); });
     btn(content, 'NÃO FICAR COM O NOVO', () => confirmScreen(-1), 'ghost');
   }
   function confirmScreen(i) {
     screen('CONFIRMAR');
     const losing = i >= 0 ? S.data.slots[i] : S.data.pending;
-    el(content, 'p', 'note', 'Será perdido para sempre:'); card(content, losing);
-    if (i >= 0) { el(content, 'p', 'note', 'Entra no slot ' + (i + 1) + ':'); card(content, S.data.pending); }
+    el(content, 'p', 'note', 'Será perdido para sempre:'); card(content, losing, false, i >= 0 ? S.data.mut[i] : S.data.pendingMut);
+    if (i >= 0) { el(content, 'p', 'note', 'Entra no slot ' + (i + 1) + ':'); card(content, S.data.pending, false, S.data.pendingMut); }
     btn(content, 'CONFIRMAR', () => { if (i >= 0) S.replace(i); else S.discard(); hooks.changed(); slots(); }, 'primary');
     btn(content, 'CANCELAR', replaceScreen, 'ghost');
   }
@@ -2065,7 +2161,7 @@ G.UI = function (hooks) {
   const floats = [];
   const api = {
     toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; toastTimer = 1.8; },
-    hurt() { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); },
+    hurt() { G.sfx('hurt'); const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); },
     defeat() { $('defeat').hidden = false; hooks.open(); },
     floating(pos, text, color) {
       if (floats.length > 12) floats.shift().e.remove();
@@ -2104,6 +2200,10 @@ G.UI = function (hooks) {
         $('mastery-text').textContent = G.SPIRITS[id].name + ' • Mastery ' + ms.lv;
         $('mastery-fill').style.width = (ms.lv >= 20 ? 100 : (ms.xp / S.masteryNeed(ms.lv)) * 100) + '%';
       }
+      $('btn-talk').hidden = !combat.nearNpc;
+      const mis = G.Missions.current(), tr = $('mission');
+      tr.hidden = !mis;
+      if (mis) tr.textContent = mis.name + ': ' + S.data.mission.n + '/' + mis.goal + ' • ' + mis.where;
       toastTimer -= dt; if (toastTimer <= 0) $('toast').hidden = true;
       for (let i = floats.length - 1; i >= 0; i--) {
         const f = floats[i]; f.t += dt; f.p.y += dt;
