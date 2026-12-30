@@ -30,6 +30,8 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #hp{position:relative;height:18px;border-radius:9px;background:#0008;overflow:hidden;border:1px solid #fff8;margin-bottom:5px}
 #hp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#d9324f,#ff8a5c)}
 #hp span{position:relative;display:block;text-align:center;line-height:16px}
+#skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-template-columns:repeat(3,62px);gap:9px;pointer-events:auto}
+#skills button{width:62px;height:62px;border-radius:14px;border:2px solid #ffd34d;background:#b8430fdd;color:#fff;font:800 10px -apple-system,system-ui,sans-serif;touch-action:none}
 #toast{position:absolute;left:12px;right:12px;top:22%;text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 6px #000}
 #floats{position:fixed;left:0;top:0;pointer-events:none}
 #floats div{position:absolute;left:-40px;width:80px;text-align:center;font-weight:800;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
@@ -116,6 +118,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
     <button id="btn-jump" type="button">PULO</button>
     <button id="btn-punch" type="button">SOCO</button>
   </div>
+  <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button></div>
   <div id="toast" hidden></div>
 </div>
 <div id="floats"></div>
@@ -139,7 +142,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 0.3: espíritos</p>
+  <p class="tag">Versão 0.4: Fênix</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Derrote Sombras para ganhar moedas</p>
 </div>
@@ -497,7 +500,8 @@ G.World = (function () {
 /* Seis espíritos originais: modelo 3D, invocação, idle, ataque e habilidade. */
 window.G = window.G || {};
 G.SPIRITS = {
-  comum: { name: 'Komainu de Pedra', special: 'Pisão Sísmico', desc: 'Dano em área e atordoa', dmg: 9, rate: 1.3, cd: 12, color: '#c9b79a' },
+  comum: { name: 'Fênix Escarlate', desc: '3 habilidades de fogo', special: 'Garra, Cometas e Tormenta', dmg: 9, rate: 1.3, color: '#ff7a1f',
+    skills: [{ label: 'GARRA', name: 'Garra Ardente', cd: 10 }, { label: 'COMETAS', name: 'Três Cometas', cd: 8 }, { label: 'RAJADA', name: 'Tormenta de Brasas', cd: 14 }] },
   raro: { name: 'Koi Celeste', special: 'Maré Curativa', desc: 'Recupera 40% da vida', dmg: 10, rate: 1.2, cd: 16, color: '#4ea8ff' },
   epico: { name: 'Kasa Ventania', special: 'Redemoinho', desc: 'Arremessa os inimigos', dmg: 13, rate: 1.1, cd: 13, color: '#b66bff' },
   lendario: { name: 'Tengu Trovão', special: 'Queda de Raio', desc: 'Raio forte em quem estiver perto', dmg: 17, rate: 1.0, cd: 13, color: '#ffd23e' },
@@ -522,15 +526,41 @@ G.makeSpirit = function (id) {
   const pivot = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); model.add(g); return g; };
 
   if (id === 'comum') {
-    const stone = M('#a49c8e', 0.05), moss = M('#6f8f5a', 0.1), eye = M('#ffcf5a', 1);
-    cube(0.6, 0.45, 0.75, stone, 0, 0, -0.1);
-    cube(0.5, 0.45, 0.4, stone, 0, 0.32, 0.36);
-    cube(0.34, 0.18, 0.18, stone, 0, 0.22, 0.6);
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; ball(0.12, moss, Math.cos(a) * 0.3, 0.32 + Math.sin(a) * 0.29, 0.22); }
-    [-0.13, 0.13].forEach((x) => { ball(0.05, eye, x, 0.4, 0.57); cone(0.08, 0.2, stone, x * 1.4, 0.65, 0.34); });
-    [[-0.22, 0.2], [0.22, 0.2], [-0.22, -0.38], [0.22, -0.38]].forEach((p) => {
-      const leg = pivot(p[0], -0.15, p[1]); cube(0.16, 0.34, 0.18, stone, 0, -0.15, 0, leg);
-      anim.push((t, a) => { leg.rotation.x = Math.sin(t * 3 + p[0] * 9 + p[1] * 7) * 0.25 - a * 0.6; });
+    const armor = M('#f3ead8', 0.15), gold = M('#f2b93b', 0.55), crimson = M('#a8172c', 0.3), fire = M('#ff6a14', 1), core = M('#ffd34d', 1), visor = M('#5ff3ff', 1);
+    add(new THREE.CylinderGeometry(0.27, 0.15, 0.48, 8), armor, 0, 0.06, 0).scale.z = 0.7;
+    cube(0.14, 0.14, 0.05, core, 0, 0.14, 0.19).rotation.z = Math.PI / 4;
+    add(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 8), gold, 0, -0.22, 0);
+    ball(0.17, armor, 0, 0.49, 0);
+    cube(0.26, 0.05, 0.04, visor, 0, 0.5, 0.16);
+    cube(0.06, 0.3, 0.34, gold, 0, 0.68, -0.04).rotation.x = -0.35;
+    [-0.13, 0, 0.13].forEach((x) => cube(0.11, 0.48, 0.05, crimson, x, -0.5, 0.02).rotation.z = x);
+    const flames = [0, 1, 2, 3, 4, 5].map(() => cone(0.09, 0.28, fire, 0, 0, 0));
+    const arms = [-1, 1].map((side) => {
+      ball(0.13, gold, side * 0.31, 0.26, 0);
+      const arm = pivot(side * 0.33, 0.22, 0);
+      cube(0.11, 0.3, 0.12, armor, 0, -0.15, 0, arm);
+      cube(0.14, 0.24, 0.15, crimson, 0, -0.4, 0, arm);
+      ball(0.1, core, 0, -0.56, 0, arm);
+      return arm;
+    });
+    [-1, 1].forEach((side) => {
+      const wing = pivot(side * 0.12, 0.22, -0.18);
+      for (let i = 0; i < 6; i++) {
+        const f = cone(0.09, 0.95 - i * 0.09, i % 2 ? core : fire, side * (0.42 - i * 0.02), 0.34 - i * 0.16, 0, wing);
+        f.rotation.z = -side * (0.95 + i * 0.25); f.scale.z = 0.25;
+      }
+      anim.push((t, a) => { wing.rotation.y = side * (Math.sin(t * 3) * 0.3 + a * 0.5); });
+    });
+    anim.push((t, a, barrage) => {
+      arms.forEach((arm, i) => {
+        const jab = barrage ? Math.max(0, Math.sin(t * 34 + i * Math.PI)) : a * (i ? 1 : 0.3);
+        arm.rotation.x = -0.2 - jab * 1.45; arm.position.z = jab * 0.28;
+        arm.rotation.z = (i ? 1 : -1) * (0.3 - jab * 0.25);
+      });
+      flames.forEach((f, i) => {
+        const k = (t * 0.9 + i / 6) % 1, ang = i * 2.4 + t;
+        f.position.set(Math.cos(ang) * 0.55, -0.6 + k * 1.4, Math.sin(ang) * 0.4); f.scale.setScalar(1 - k * 0.8);
+      });
     });
   } else if (id === 'raro') {
     const water = M('#4ea8ff', 0.45), white = M('#eef8ff', 0.4), dark = M('#14324f', 0);
@@ -604,7 +634,7 @@ G.makeSpirit = function (id) {
 
   return {
     group, model, materials: mats,
-    animate(t, attack) { anim.forEach((f) => f(t, attack || 0)); },
+    animate(t, attack, barrage) { anim.forEach((f) => f(t, attack || 0, barrage)); },
     setOpacity(v) { mats.forEach((m) => { m.opacity = v; }); },
     dispose() {
       model.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -848,7 +878,7 @@ G.Controls = function (onRecenter) {
     e.preventDefault(); state.run = !state.run;
     run.classList.toggle('on', state.run); run.setAttribute('aria-pressed', state.run);
   });
-  ['jump', 'punch', 'summon', 'special'].forEach((n) =>
+  ['jump', 'punch', 'summon', 'special', 'skill0', 'skill1', 'skill2'].forEach((n) =>
     $('btn-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push(n); }));
   const guard = $('btn-guard');
   guard.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guard = true; guard.classList.add('on'); capture(guard, e); });
@@ -976,7 +1006,73 @@ G.Combat = function (scene, player, ui) {
   const SPAWNS = [[0, -4], [-1, -24], [18, 0], [-22, 1]];
   let hp = S.stats().hp, t = 0, income = 0, spirit = null, spiritId = null, out = false;
   let grow = 0, strike = 0, hitT = 0, special = 0;
-  const effects = [];
+  const effects = [], shots = [];
+  const skillCd = [0, 0, 0];
+  let grab = null, barrage = 0, queued = 0, queueT = 0, tick = 0;
+  const fireGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const fireMat = () => new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff6a14' : '#ffd34d', transparent: true, depthWrite: false });
+  function flame(x, y, z, size) {
+    const m = new THREE.Mesh(fireGeo, fireMat());
+    m.position.set(x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.5, z + (Math.random() - 0.5) * 0.7);
+    scene.add(m); effects.push({ m, t: 0, len: 0.35, size: size || 0.8, rise: 1.6, shared: true });
+  }
+  const dist = (e) => Math.hypot(e.g.position.x - player.root.position.x, e.g.position.z - player.root.position.z);
+  const nearest = (range) => near(range).sort((a, b) => dist(a) - dist(b))[0];
+  function useSkill(n) {
+    if (!out || spiritId !== 'comum') return;
+    const info = G.SPIRITS.comum.skills[n];
+    if (skillCd[n] > 0) return ui.toast('Habilidade recarregando');
+    if (grab || barrage > 0 || queued) return ui.toast('Espere o golpe terminar');
+    const target = nearest(n === 1 ? 14 : 7);
+    if (n !== 1 && !target) return ui.toast('Chegue mais perto de um inimigo');
+    skillCd[n] = info.cd; ui.toast(info.name + '!');
+    if (n === 0) { grab = { e: target, t: 1.6 }; target.held = 1.6; target.wind = 0; tick = 0; }
+    else if (n === 1) { queued = 3; queueT = 0; }
+    else { barrage = 2.2; target.held = 2.2; target.wind = 0; grab = null; tick = 0; }
+  }
+  function launch() {
+    const s = spirit.group.position, r = player.root.rotation.y, target = nearest(14);
+    const m = new THREE.Mesh(fireGeo, fireMat());
+    m.position.set(s.x, s.y, s.z); m.scale.setScalar(1.7); scene.add(m);
+    shots.push({ m, target, vx: Math.sin(r) * 13, vz: Math.cos(r) * 13, life: 1.3 });
+  }
+  function fireSkills(dt) {
+    for (let i = 0; i < 3; i++) skillCd[i] = Math.max(0, skillCd[i] - dt);
+    if (queued) { queueT -= dt; if (queueT <= 0) { launch(); strike = 1; queued--; queueT = 0.22; } }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const b = shots[i], p = b.m.position;
+      if (b.target && b.target.dead <= 0) {
+        const g = b.target.g.position, dx = g.x - p.x, dy = g.y + 0.8 - p.y, dz = g.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+        b.vx = (dx / d) * 13; b.vz = (dz / d) * 13; p.y += (dy / d) * 13 * dt;
+      }
+      p.x += b.vx * dt; p.z += b.vz * dt; b.life -= dt;
+      flame(p.x, p.y, p.z, 0.3);
+      const hit = near(40).find((e) => Math.hypot(e.g.position.x - p.x, e.g.position.z - p.z) < 0.7);
+      if (hit) { damageEnemy(hit, S.stats().str * 1.8, 0.6, player.root.position); ring(p.x, p.z, '#ff7a1f', 1.6); }
+      if (hit || b.life <= 0) { scene.remove(b.m); b.m.material.dispose(); shots.splice(i, 1); }
+    }
+    const held = grab ? grab.e : barrage > 0 ? enemies.find((e) => e.held > 0) : null;
+    tick -= dt;
+    if (grab) {
+      grab.t -= dt;
+      const g = grab.e.g.position;
+      flame(g.x, g.y + 1, g.z);
+      if (tick <= 0) { tick = 0.3; damageEnemy(grab.e, S.stats().str * 0.6, 0, player.root.position); }
+      if (grab.t <= 0 || grab.e.dead > 0) { grab.e.held = 0; grab = null; }
+    } else if (barrage > 0) {
+      barrage -= dt;
+      if (held && held.dead <= 0 && tick <= 0) {
+        tick = 0.14; const g = held.g.position;
+        flame(g.x, g.y + 0.8, g.z, 1.1); damageEnemy(held, S.stats().str * 0.3, 0.02, player.root.position);
+      }
+      if (!held || held.dead > 0 || barrage <= 0) { barrage = 0; if (held) held.held = 0; }
+    }
+    return held && held.dead <= 0 ? held : null;
+  }
+  function stopSkills() {
+    queued = 0; barrage = 0; grab = null; enemies.forEach((e) => { e.held = 0; });
+    shots.splice(0).forEach((b) => { scene.remove(b.m); b.m.material.dispose(); });
+  }
 
   function makeEnemy(sp) {
     const g = new THREE.Group();
@@ -987,7 +1083,7 @@ G.Combat = function (scene, player, ui) {
     [-0.2, 0.2].forEach((x) => { add(new THREE.SphereGeometry(0.08, 8, 6), eye, x, 0.9, 0.49); add(new THREE.ConeGeometry(0.13, 0.45, 8), mat, x * 1.5, 1.32, 0).rotation.z = -x * 2; });
     const claws = [-0.68, 0.68].map((x) => add(new THREE.SphereGeometry(0.17, 8, 6), mat, x, 0.6, 0.15));
     g.position.set(sp[0], 0, sp[1]); scene.add(g);
-    return { g, mat, claws, sp, hp: 60, max: 60, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0 };
+    return { g, mat, claws, sp, hp: 60, max: 60, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0, held: 0 };
   }
   const enemies = SPAWNS.map(makeEnemy);
 
@@ -1022,6 +1118,7 @@ G.Combat = function (scene, player, ui) {
   const near = (range) => enemies.filter((e) => e.dead <= 0 && Math.hypot(e.g.position.x - player.root.position.x, e.g.position.z - player.root.position.z) < range);
 
   function dismiss() {
+    stopSkills();
     if (spirit) { scene.remove(spirit.group); spirit.dispose(); spirit = null; }
     out = false; spiritId = null;
   }
@@ -1037,12 +1134,12 @@ G.Combat = function (scene, player, ui) {
   function useSpecial() {
     if (!out) return ui.toast('Invoque um espírito primeiro');
     if (special > 0) return ui.toast('Habilidade recarregando');
+    if (spiritId === 'comum') return;
     const sp = G.SPIRITS[spiritId], p = player.root.position, str = S.stats().str;
     special = sp.cd; strike = 1;
     ui.toast(sp.special + '!');
     const area = (range, mult, knock, fx) => { ring(p.x, p.z, sp.color, range); near(range).forEach((e) => { if (fx) fx(e); damageEnemy(e, str * mult, knock, p); }); };
-    if (spiritId === 'comum') area(5, 2, 0.5, (e) => { e.stun = 2.5; e.wind = 0; });
-    else if (spiritId === 'raro') { const max = S.stats().hp; hp = Math.min(max, hp + max * 0.4); ring(p.x, p.z, sp.color, 3); pillar(p.x, p.z, sp.color); }
+    if (spiritId === 'raro') { const max = S.stats().hp; hp = Math.min(max, hp + max * 0.4); ring(p.x, p.z, sp.color, 3); pillar(p.x, p.z, sp.color); }
     else if (spiritId === 'epico') area(6, 2.2, 6);
     else if (spiritId === 'lendario') area(11, 3.5, 1, (e) => pillar(e.g.position.x, e.g.position.z, sp.color));
     else if (spiritId === 'mitico') { area(7, 4, 2, (e) => pillar(e.g.position.x, e.g.position.z, '#ff8a3d')); ring(p.x, p.z, '#ffb45a', 5); }
@@ -1055,6 +1152,9 @@ G.Combat = function (scene, player, ui) {
     get hasSpirit() { return out; },
     get cooldown() { return special; },
     summon, special: useSpecial, dismiss,
+    skill0: () => useSkill(0), skill1: () => useSkill(1), skill2: () => useSkill(2),
+    skillCd,
+    get spiritId() { return out ? spiritId : null; },
     punch() {
       const hit = player.punch(); if (!hit) return;
       const p = player.root.position, r = player.root.rotation.y;
@@ -1074,6 +1174,7 @@ G.Combat = function (scene, player, ui) {
         if (c.off > 0) { c.off -= dt; c.m.visible = c.off <= 0; }
         else if (Math.hypot(c.m.position.x - p.x, c.m.position.z - p.z) < 0.9) { c.off = 25; c.m.visible = false; ui.floating(c.m.position, '+' + S.coins(50), '#ffcc33'); }
       });
+      const held = out ? fireSkills(dt) : (fireSkills(dt), null);
       enemies.forEach((e) => {
         const g = e.g.position;
         if (e.dead > 0) {
@@ -1085,6 +1186,10 @@ G.Combat = function (scene, player, ui) {
         e.flash -= dt; e.rest -= dt; e.stun -= dt;
         e.mat.emissive.set(e.flash > 0 ? '#ffffff' : e.wind > 0 ? '#a8102c' : e.stun > 0 ? '#3a4a66' : '#12071f');
         e.g.position.y = G.World.groundY(g.x, g.z) + Math.sin(t * 3 + e.sp[0]) * 0.1;
+        if (e.held > 0) { // preso pelo espírito
+          if (grab && grab.e === e) e.g.position.y = G.World.groundY(g.x, g.z) + 0.7;
+          e.held -= dt; return;
+        }
         if (e.stun > 0) return;
         if (e.wind > 0) {
           e.wind -= dt; e.claws.forEach((c) => { c.position.z = 0.15 - (0.6 - e.wind) * 0.5; });
@@ -1121,19 +1226,25 @@ G.Combat = function (scene, player, ui) {
             hitT = sp.rate; strike = 1; damageEnemy(target, sp.dmg + S.data.level, 0.2, p); ring(e.x, e.z, sp.color, 1.2);
           }
         }
-        const k = Math.min(1, dt * 5);
+        if (held) {
+          const e = held.g.position, d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
+          x = e.x - ((e.x - p.x) / d) * 0.95; z = e.z - ((e.z - p.z) / d) * 0.95; face = Math.atan2(e.x - s.x, e.z - s.z);
+          strike = grab ? 0.5 : 0; hitT = sp.rate;
+        }
+        const k = Math.min(1, dt * (held ? 12 : 5));
         s.x += (x - s.x) * k; s.z += (z - s.z) * k; s.y += (p.y + 1.45 + Math.sin(t * 2.4) * 0.12 - s.y) * k;
         spirit.group.rotation.y += Math.atan2(Math.sin(face - spirit.group.rotation.y), Math.cos(face - spirit.group.rotation.y)) * Math.min(1, dt * 8);
         const a = Math.sin(strike * Math.PI);
         spirit.model.position.z = a * 0.7; spirit.model.scale.setScalar(0.2 + grow * 0.8); spirit.setOpacity(grow);
-        spirit.animate(t, a);
+        spirit.animate(t, a, barrage > 0);
       }
       for (let i = effects.length - 1; i >= 0; i--) {
         const f = effects[i]; f.t += dt;
         const k = f.t / f.len;
         f.m.material.opacity = Math.max(0, 1 - k);
-        if (f.size) f.m.scale.setScalar(0.3 + k * f.size);
-        if (k >= 1) { scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); effects.splice(i, 1); }
+        if (f.rise) { f.m.position.y += f.rise * dt; f.m.scale.setScalar(f.size * (1 - k * 0.7)); }
+        else if (f.size) f.m.scale.setScalar(0.3 + k * f.size);
+        if (k >= 1) { scene.remove(f.m); if (!f.shared) f.m.geometry.dispose(); f.m.material.dispose(); effects.splice(i, 1); }
       }
     }
   };
@@ -1387,6 +1498,12 @@ G.UI = function (hooks) {
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
       sp.style.opacity = combat.hasSpirit && combat.cooldown <= 0 ? 1 : 0.5;
+      const fenix = combat.spiritId === 'comum';
+      $('skills').hidden = !fenix; sp.hidden = false; sp.style.visibility = fenix ? 'hidden' : 'visible';
+      if (fenix) G.SPIRITS.comum.skills.forEach((k, i) => {
+        const b = $('btn-skill' + i), cd = combat.skillCd[i];
+        b.textContent = cd > 0 ? Math.ceil(cd) + 's' : k.label; b.style.opacity = cd > 0 ? 0.5 : 1;
+      });
       toastTimer -= dt; if (toastTimer <= 0) $('toast').hidden = true;
       for (let i = floats.length - 1; i >= 0; i--) {
         const f = floats[i]; f.t += dt; f.p.y += dt;
