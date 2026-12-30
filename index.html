@@ -32,6 +32,11 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #hp span{position:relative;display:block;text-align:center;line-height:16px}
 #skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-template-columns:repeat(3,62px);gap:9px;pointer-events:auto}
 #skills button{width:62px;height:62px;border-radius:14px;border:2px solid #ffd34d;background:#b8430fdd;color:#fff;font:800 10px -apple-system,system-ui,sans-serif;touch-action:none}
+#mission{position:absolute;left:calc(env(safe-area-inset-left) + 12px);right:12px;top:calc(env(safe-area-inset-top) + 60px);font-size:12px;font-weight:700;color:#ffd23e;text-shadow:0 1px 3px #000}
+#boss{position:absolute;left:30px;right:30px;top:calc(env(safe-area-inset-top) + 82px);text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 3px #000}
+#boss div{height:10px;background:#000a;border:1px solid #e0b03c;border-radius:5px;overflow:hidden}
+#boss i{display:block;height:100%;background:#d9324f}
+#btn-talk{position:absolute;left:50%;top:44%;margin-left:-60px;width:120px;padding:13px;border-radius:24px;border:0;background:#ffd23e;color:#2a1656;font:800 15px -apple-system,system-ui,sans-serif;pointer-events:auto}
 #toast{position:absolute;left:12px;right:12px;top:22%;text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 6px #000}
 #floats{position:fixed;left:0;top:0;pointer-events:none}
 #floats div{position:absolute;left:-40px;width:80px;text-align:center;font-weight:800;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
@@ -119,6 +124,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
     <button id="btn-punch" type="button">SOCO</button>
   </div>
   <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button></div>
+  <div id="mission" hidden></div>
+  <div id="boss" hidden><span>CHEFE MAFIOSO</span><div><i id="bossfill"></i></div></div>
+  <button id="btn-talk" type="button" hidden>FALAR</button>
   <div id="toast" hidden></div>
 </div>
 <div id="floats"></div>
@@ -142,9 +150,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 0.4: Fênix</p>
+  <p class="tag">Versão 0.5: missões</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
-  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Derrote Sombras para ganhar moedas</p>
+  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -169,12 +177,14 @@ G.Store = (function () {
     { name: 'Tsukishiro', chance: 10, bonus: '+50% de moedas', coin: 1.5 }
   ];
   const SPIN = 2500, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) Object.keys(data).forEach((k) => { if (s[k] !== undefined) data[k] = s[k]; });
   } catch (_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
+
+  const need = () => 50 + data.level * 10;
 
   function random() {
     if (window.crypto && crypto.getRandomValues) return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
@@ -189,7 +199,7 @@ G.Store = (function () {
   const clan = () => CLANS.find((c) => c.name === data.clan) || {};
 
   return {
-    data, save, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
+    data, save, need, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
     spinCost: () => (data.freeSpirit ? 0 : SPIN),
     clanCost: () => (data.freeClan ? 0 : CLAN_SPIN),
     /* o resultado é decidido e salvo ANTES de qualquer animação */
@@ -217,7 +227,7 @@ G.Store = (function () {
     coins(n) { const got = Math.round(n * (clan().coin || 1)); data.coins += got; save(); return got; },
     xp(n) {
       data.xp += n; let up = false;
-      while (data.xp >= data.level * 100) { data.xp -= data.level * 100; data.level++; up = true; }
+      while (data.xp >= need()) { data.xp -= need(); data.level++; up = true; }
       save(); return up;
     },
     stats() {
@@ -495,6 +505,54 @@ G.World = (function () {
 
   return { build, collide, inside, groundY };
 })();
+</script>
+<script>
+/* Missões repetíveis de XP, modelos humanos e a NPC que entrega as missões. */
+window.G = window.G || {};
+G.Missions = (function () {
+  const LIST = [
+    { id: 'bandidos', name: 'Caçada aos Bandidos', level: 1, type: 'bandido', goal: 5, xp: 50, where: 'Rua norte', text: 'Uns bandidos andam assustando o comércio. Dê um jeito neles.' },
+    { id: 'mafia', name: 'Confronto com a Máfia', level: 5, type: 'mafioso', goal: 5, xp: 100, where: 'Rua oeste', text: 'A máfia tomou a rua oeste. Eles batem mais forte.' },
+    { id: 'chefe', name: 'O Chefe Mafioso', level: 10, type: 'chefe', goal: 1, xp: 150, where: 'Fim da rua leste', text: 'O chefe está no fim da rua leste. Vá preparado.' }
+  ];
+  const S = () => G.Store;
+  const current = () => S().data.mission && LIST.find((m) => m.id === S().data.mission.id);
+  return {
+    LIST, current,
+    accept(id) {
+      const m = LIST.find((x) => x.id === id);
+      if (!m || S().data.mission || S().data.level < m.level) return false;
+      S().data.mission = { id, n: 0 }; S().save(); return true;
+    },
+    cancel() { S().data.mission = null; S().save(); },
+    /* só conta com missão ativa; o XP é pago uma única vez por conclusão */
+    kill(type) {
+      const m = current();
+      if (!m || m.type !== type) return null;
+      S().data.mission.n++;
+      if (S().data.mission.n < m.goal) { S().save(); return null; }
+      S().data.mission = null;
+      return { mission: m, levelUp: S().xp(m.xp) };
+    }
+  };
+})();
+
+G.makeHuman = function (o) {
+  const g = new THREE.Group();
+  const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const coat = M(o.coat), pants = M(o.pants), skin = M(o.skin || '#d9a57e'), extra = M(o.extra), dark = M('#141218');
+  function add(p, geo, m, x, y, z) { const e = new THREE.Mesh(geo, m); e.position.set(x, y, z); e.castShadow = true; p.add(e); return e; }
+  const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+  add(g, new THREE.CylinderGeometry(0.31, 0.23, 0.68, 10), coat, 0, 1.2, 0).scale.z = 0.7;
+  add(g, new THREE.SphereGeometry(0.2, 12, 10), skin, 0, 1.78, 0);
+  [-0.07, 0.07].forEach((x) => add(g, new THREE.BoxGeometry(0.04, 0.04, 0.02), dark, x, 1.8, 0.19));
+  if (o.hat === 'bandana') { add(g, new THREE.CylinderGeometry(0.205, 0.205, 0.13, 12), extra, 0, 1.91, 0); add(g, new THREE.BoxGeometry(0.3, 0.1, 0.06), extra, 0, 1.7, 0.17); }
+  else if (o.hat === 'chapeu') { add(g, new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), dark, 0, 1.93, 0); add(g, new THREE.CylinderGeometry(0.17, 0.21, 0.2, 14), dark, 0, 2.04, 0); add(g, new THREE.CylinderGeometry(0.205, 0.212, 0.05, 14), extra, 0, 1.97, 0); add(g, new THREE.BoxGeometry(0.08, 0.46, 0.03), extra, 0, 1.24, 0.22); }
+  else { add(g, new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), extra, 0, 1.83, -0.02); add(g, new THREE.SphereGeometry(0.1, 8, 6), extra, 0, 1.95, -0.18); add(g, new THREE.BoxGeometry(0.62, 0.09, 0.04), extra, 0, 1.33, 0.22); }
+  const legs = [-0.14, 0.14].map((x) => { const p = pivot(x, 0.9); add(p, new THREE.CylinderGeometry(0.11, 0.085, 0.82, 8), pants, 0, -0.41, 0); add(p, new THREE.BoxGeometry(0.18, 0.11, 0.3), dark, 0, -0.84, 0.05); return p; });
+  const arms = [-0.39, 0.39].map((x) => { const p = pivot(x, 1.46); add(p, new THREE.CylinderGeometry(0.095, 0.07, 0.62, 8), coat, 0, -0.3, 0); add(p, new THREE.SphereGeometry(0.085, 8, 6), skin, 0, -0.64, 0); return p; });
+  return { g, mat: coat, legs, arms };
+};
 </script>
 <script>
 /* Seis espíritos originais: modelo 3D, invocação, idle, ataque e habilidade. */
@@ -1003,7 +1061,21 @@ G.Creator = function (player, onDone) {
 window.G = window.G || {};
 G.Combat = function (scene, player, ui) {
   const S = G.Store;
-  const SPAWNS = [[0, -4], [-1, -24], [18, 0], [-22, 1]];
+  const TYPES = {
+    bandido: { coat: '#6b4f3a', pants: '#3b4a5c', extra: '#c8362f', hat: 'bandana', hp: 60, dmg: 10, speed: 2.6, coins: 100, scale: 1, respawn: 7 },
+    mafioso: { coat: '#22222b', pants: '#1a1a22', extra: '#8d1f2d', hat: 'chapeu', hp: 130, dmg: 16, speed: 2.8, coins: 150, scale: 1.05, respawn: 9 },
+    chefe: { coat: '#4a1020', pants: '#141218', extra: '#e0b03c', hat: 'chapeu', hp: 650, dmg: 28, speed: 2.4, coins: 600, scale: 1.55, respawn: 20 }
+  };
+  const SPAWNS = [['bandido', 0, -15], ['bandido', 2, -19], ['bandido', -2, -23], ['bandido', 1, -28], ['bandido', -1, -34],
+    ['mafioso', -17, 0], ['mafioso', -22, 2], ['mafioso', -27, -1], ['mafioso', -32, 1], ['mafioso', -38, 0], ['chefe', 36, 0]];
+  const NPC = { x: -2.8, z: 6 };
+  const npc = G.makeHuman({ coat: '#2f7d6d', pants: '#4b3f36', extra: '#f0b23c', hat: 'vigia' });
+  npc.g.position.set(NPC.x, 0, NPC.z); npc.g.rotation.y = 1.2; scene.add(npc.g);
+  const mark = new THREE.Group();
+  const markMat = new THREE.MeshBasicMaterial({ color: '#ffd23e' });
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.05, 0.42, 8), markMat); bar.position.y = 0.22; mark.add(bar);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), markMat); dot.position.y = -0.12; mark.add(dot);
+  scene.add(mark);
   let hp = S.stats().hp, t = 0, income = 0, spirit = null, spiritId = null, out = false;
   let grow = 0, strike = 0, hitT = 0, special = 0;
   const effects = [], shots = [];
@@ -1074,23 +1146,15 @@ G.Combat = function (scene, player, ui) {
     shots.splice(0).forEach((b) => { scene.remove(b.m); b.m.material.dispose(); });
   }
 
-  function makeEnemy(sp) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ color: '#2a1d3d', emissive: '#12071f' });
-    const eye = new THREE.MeshBasicMaterial({ color: '#ff5470' });
-    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-    add(new THREE.SphereGeometry(0.55, 14, 12), mat, 0, 0.75, 0);
-    [-0.2, 0.2].forEach((x) => { add(new THREE.SphereGeometry(0.08, 8, 6), eye, x, 0.9, 0.49); add(new THREE.ConeGeometry(0.13, 0.45, 8), mat, x * 1.5, 1.32, 0).rotation.z = -x * 2; });
-    const claws = [-0.68, 0.68].map((x) => add(new THREE.SphereGeometry(0.17, 8, 6), mat, x, 0.6, 0.15));
-    g.position.set(sp[0], 0, sp[1]); scene.add(g);
-    return { g, mat, claws, sp, hp: 60, max: 60, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0, held: 0 };
+  function makeEnemy(spawn) {
+    const type = spawn[0], T = TYPES[type], sp = [spawn[1], spawn[2]];
+    const h = G.makeHuman(T);
+    h.g.scale.setScalar(T.scale); h.g.position.set(sp[0], 0, sp[1]); scene.add(h.g);
+    const life = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#ff4d5e' }));
+    life.position.set(0, 2.35, 0); life.scale.set(0.8, 0.09, 1); h.g.add(life);
+    return { type, T, g: h.g, mat: h.mat, legs: h.legs, arms: h.arms, life, sp, hp: T.hp, max: T.hp, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0, held: 0 };
   }
   const enemies = SPAWNS.map(makeEnemy);
-
-  const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.07, 16), coinMat = new THREE.MeshLambertMaterial({ color: '#ffcc33', emissive: '#8a6200' });
-  const coins = [[0, 4], [0, -12], [2, -18], [-2, 18], [12, 0], [-12, 0], [15, 15], [23, 23], [0, 30], [-30, -1]].map((p) => {
-    const m = new THREE.Mesh(coinGeo, coinMat); m.position.set(p[0], 0.8, p[1]); m.rotation.x = Math.PI / 2; scene.add(m); return { m, off: 0 };
-  });
 
   function ring(x, z, color, size) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
@@ -1108,11 +1172,13 @@ G.Combat = function (scene, player, ui) {
     p.x += (dx / d) * knock; p.z += (dz / d) * knock; G.World.collide(p, 0.5);
     ui.floating(p, Math.round(dmg), '#ffe08a');
     if (en.hp <= 0) {
-      en.dead = 8; en.g.visible = false; ring(p.x, p.z, '#b66bff', 2.5);
-      const got = S.coins(150);
-      const up = S.xp(40);
-      ui.floating(p, '+' + got + ' moedas', '#ffcc33');
-      if (up) { hp = S.stats().hp; ui.toast('NÍVEL ' + S.data.level + '!'); }
+      en.dead = en.T.respawn; en.g.visible = false; ring(p.x, p.z, '#ffd23e', 2.5);
+      ui.floating(p, '+' + S.coins(en.T.coins) + ' moedas', '#ffcc33');
+      const done = G.Missions.kill(en.type);
+      if (done) {
+        ui.toast('Missão concluída! +' + done.mission.xp + ' XP' + (done.levelUp ? ' • NÍVEL ' + S.data.level + '!' : ''));
+        if (done.levelUp) hp = S.stats().hp;
+      }
     }
   }
   const near = (range) => enemies.filter((e) => e.dead <= 0 && Math.hypot(e.g.position.x - player.root.position.x, e.g.position.z - player.root.position.z) < range);
@@ -1163,40 +1229,42 @@ G.Combat = function (scene, player, ui) {
         if (Math.cos(a - r) > 0.2) damageEnemy(e, S.stats().str * hit.power, 0.4 * hit.power, p);
       });
     },
-    revive() { hp = S.stats().hp; player.reset(); dismiss(); enemies.forEach((e) => { e.g.position.set(e.sp[0], 0, e.sp[1]); e.wind = 0; e.rest = 2; }); },
+    revive() { hp = S.stats().hp; player.reset(); dismiss(); enemies.forEach((e) => { e.g.position.set(e.sp[0], 0, e.sp[1]); e.wind = 0; e.rest = 2; e.held = 0; e.hp = e.max; }); },
+    get nearNpc() { return Math.hypot(player.root.position.x - NPC.x, player.root.position.z - NPC.z) < 3.2; },
+    get boss() { const b = enemies.find((e) => e.type === 'chefe'); return b.dead <= 0 && Math.hypot(b.g.position.x - player.root.position.x, b.g.position.z - player.root.position.z) < 14 ? b : null; },
     update(dt) {
       t += dt; special = Math.max(0, special - dt);
       const p = player.root.position, st = S.stats();
       player.spdMult = st.spd;
       income += dt; if (income >= 6) { income = 0; S.coins(25); }
-      coins.forEach((c) => {
-        c.m.rotation.z += dt * 3;
-        if (c.off > 0) { c.off -= dt; c.m.visible = c.off <= 0; }
-        else if (Math.hypot(c.m.position.x - p.x, c.m.position.z - p.z) < 0.9) { c.off = 25; c.m.visible = false; ui.floating(c.m.position, '+' + S.coins(50), '#ffcc33'); }
-      });
+      mark.position.set(NPC.x, 2.55 + Math.sin(t * 3) * 0.1, NPC.z); mark.visible = !S.data.mission;
+      npc.arms[1].rotation.z = 0.15 + Math.sin(t * 2) * 0.08;
       const held = out ? fireSkills(dt) : (fireSkills(dt), null);
       enemies.forEach((e) => {
         const g = e.g.position;
         if (e.dead > 0) {
           e.dead -= dt;
-          if (e.dead <= 0) { e.max = e.hp = 60 + (S.data.level - 1) * 8; g.set(e.sp[0], 0, e.sp[1]); e.g.visible = true; e.rest = 1.5; }
+          if (e.dead <= 0) { e.hp = e.max; g.set(e.sp[0], 0, e.sp[1]); e.g.visible = true; e.rest = 1.5; }
           return;
         }
-        const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
+        const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), big = e.T.scale;
         e.flash -= dt; e.rest -= dt; e.stun -= dt;
-        e.mat.emissive.set(e.flash > 0 ? '#ffffff' : e.wind > 0 ? '#a8102c' : e.stun > 0 ? '#3a4a66' : '#12071f');
-        e.g.position.y = G.World.groundY(g.x, g.z) + Math.sin(t * 3 + e.sp[0]) * 0.1;
+        e.life.scale.x = 0.8 * Math.max(0, e.hp / e.max);
+        e.mat.emissive.set(e.flash > 0 ? '#ffffff' : e.wind > 0 ? '#a8102c' : e.stun > 0 ? '#3a4a66' : '#000000');
+        const floor = G.World.groundY(g.x, g.z);
         if (e.held > 0) { // preso pelo espírito
-          if (grab && grab.e === e) e.g.position.y = G.World.groundY(g.x, g.z) + 0.7;
+          g.y = grab && grab.e === e ? floor + 0.7 : floor;
           e.held -= dt; return;
         }
+        g.y = floor;
         if (e.stun > 0) return;
+        const reach = 1.3 + big * 0.5;
         if (e.wind > 0) {
-          e.wind -= dt; e.claws.forEach((c) => { c.position.z = 0.15 - (0.6 - e.wind) * 0.5; });
+          e.wind -= dt; e.arms[1].rotation.x = -2.6 + Math.max(0, e.wind) * 1.2;
           if (e.wind <= 0) {
-            e.rest = 1.3; e.claws.forEach((c) => { c.position.z = 0.8; });
-            if (d < 1.9 && !(player.airborne && p.y > 0.8)) {
-              const dmg = Math.round((12 + S.data.level) * (1 - st.def) * (player.guarding ? 0.25 : 1));
+            e.rest = 1.3; e.arms[1].rotation.x = -0.6;
+            if (d < reach + 0.3 && !(player.airborne && p.y > 0.8)) {
+              const dmg = Math.round(e.T.dmg * (1 - st.def) * (player.guarding ? 0.25 : 1));
               hp -= dmg; player.flinch(); ui.floating(p, '-' + dmg, player.guarding ? '#9ad1ff' : '#ff6b6b');
               if (!player.guarding) ui.hurt();
               if (hp <= 0) { hp = 0; ui.defeat(); }
@@ -1204,13 +1272,17 @@ G.Combat = function (scene, player, ui) {
           }
           return;
         }
-        e.claws.forEach((c) => { c.position.z += (0.15 - c.position.z) * Math.min(1, dt * 6); });
         const home = Math.hypot(e.sp[0] - g.x, e.sp[1] - g.z);
-        let tx = e.sp[0] + Math.sin(t * 0.5 + e.sp[1]) * 2, tz = e.sp[1], v = 1;
-        if (d < 9 && home < 18) { tx = p.x; tz = p.z; v = 2.6; }
+        let tx = e.sp[0] + Math.sin(t * 0.4 + e.sp[1]) * 1.5, tz = e.sp[1], v = 0.8;
+        if (d < 8 && home < 16) { tx = p.x; tz = p.z; v = e.T.speed; }
         const mx = tx - g.x, mz = tz - g.z, md = Math.hypot(mx, mz);
-        if (v > 1 && d < 1.5) { if (e.rest <= 0) e.wind = 0.6; }
-        else if (md > 0.3) { g.x += (mx / md) * v * dt; g.z += (mz / md) * v * dt; G.World.collide(g, 0.5); }
+        let walking = false;
+        if (v > 1 && d < reach) { if (e.rest <= 0) e.wind = 0.6; }
+        else if (md > 0.3) { walking = true; g.x += (mx / md) * v * dt; g.z += (mz / md) * v * dt; G.World.collide(g, 0.4 * big); }
+        const swing = walking ? Math.sin(t * v * 3.4 + e.sp[0]) * 0.55 : 0;
+        e.legs[0].rotation.x = swing; e.legs[1].rotation.x = -swing;
+        e.arms[0].rotation.x = -swing * 0.8;
+        e.arms[1].rotation.x += (swing * 0.8 - e.arms[1].rotation.x) * Math.min(1, dt * 8);
         e.g.rotation.y = Math.atan2(mx, mz);
       });
       if (out) {
@@ -1376,8 +1448,8 @@ G.UI = function (hooks) {
     if (S.data.pending) return replaceScreen();
     screen('MENU');
     const st = S.stats(), d = S.data;
-    el(content, 'div', 'xp').appendChild(document.createElement('i')).style.width = (d.xp / (d.level * 100)) * 100 + '%';
-    el(content, 'small', null, d.xp + ' / ' + d.level * 100 + ' XP');
+    el(content, 'div', 'xp').appendChild(document.createElement('i')).style.width = (d.xp / S.need()) * 100 + '%';
+    el(content, 'small', null, d.xp + ' / ' + S.need() + ' XP • faltam ' + (S.need() - d.xp));
     const grid = el(content, 'div', 'stats');
     [['Vida', st.hp], ['Força', st.str], ['Defesa', Math.round(st.def * 100) + '%'], ['Velocidade', Math.round(st.spd * 100) + '%'], ['Clã', d.clan || 'nenhum'], ['Espírito', d.slots[d.active] ? G.SPIRITS[d.slots[d.active]].name : 'nenhum']]
       .forEach(([k, v]) => { const x = el(grid, 'div'); el(x, 'small', null, k); el(x, 'b', null, String(v)); });
@@ -1477,11 +1549,28 @@ G.UI = function (hooks) {
     }, 'primary', S.data.coins < cost);
   }
 
+  function talk() {
+    screen('VIGIA AIKO');
+    const M = G.Missions, active = M.current();
+    el(content, 'p', 'note', active ? 'Você já está em missão. Termine ou desista para pegar outra.' : 'O bairro precisa de ajuda. Escolha uma missão. Pode repetir quantas vezes quiser!');
+    M.LIST.forEach((m) => {
+      const c = el(content, 'div', 'card'); c.style.borderColor = '#ffd23e';
+      el(c, 'small', null, 'Requisito: nível ' + m.level + ' • ' + m.where);
+      el(c, 'b', null, m.name); el(c, 'span', null, m.text);
+      el(c, 'span', null, 'Objetivo: ' + m.goal + ' × ' + m.type + (active === m ? ' (' + S.data.mission.n + '/' + m.goal + ')' : ''));
+      el(c, 'b', null, 'Recompensa: ' + m.xp + ' XP');
+      if (active === m) btn(content, 'DESISTIR', () => { M.cancel(); talk(); }, 'ghost');
+      else btn(content, S.data.level < m.level ? 'BLOQUEADA (nível ' + m.level + ')' : 'ACEITAR', () => { if (M.accept(m.id)) { close(); api.toast('Missão aceita: ' + m.name); } }, 'primary', !!active || S.data.level < m.level);
+    });
+    btn(content, 'VOLTAR AO JOGO', close);
+  }
+  $('btn-talk').addEventListener('click', () => { hooks.open(); talk(); });
+
   $('btn-menu').addEventListener('click', () => { hooks.open(); home(); });
   $('btn-revive').addEventListener('click', () => { $('defeat').hidden = true; hooks.revive(); });
 
   const floats = [];
-  return {
+  const api = {
     toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; toastTimer = 1.8; },
     hurt() { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); },
     defeat() { $('defeat').hidden = false; hooks.open(); },
@@ -1504,6 +1593,13 @@ G.UI = function (hooks) {
         const b = $('btn-skill' + i), cd = combat.skillCd[i];
         b.textContent = cd > 0 ? Math.ceil(cd) + 's' : k.label; b.style.opacity = cd > 0 ? 0.5 : 1;
       });
+      $('btn-talk').hidden = !combat.nearNpc;
+      const m = G.Missions.current(), tr = $('mission');
+      tr.hidden = !m;
+      if (m) tr.textContent = m.name + ': ' + S.data.mission.n + '/' + m.goal + ' • ' + m.where;
+      const boss = combat.boss;
+      $('boss').hidden = !boss;
+      if (boss) $('bossfill').style.width = (boss.hp / boss.max) * 100 + '%';
       toastTimer -= dt; if (toastTimer <= 0) $('toast').hidden = true;
       for (let i = floats.length - 1; i >= 0; i--) {
         const f = floats[i]; f.t += dt; f.p.y += dt;
@@ -1514,6 +1610,7 @@ G.UI = function (hooks) {
       }
     }
   };
+  return api;
 };
 </script>
 <script>
