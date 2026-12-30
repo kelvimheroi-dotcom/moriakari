@@ -30,12 +30,12 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #hp{position:relative;height:18px;border-radius:9px;background:#0008;overflow:hidden;border:1px solid #fff8;margin-bottom:5px}
 #hp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#d9324f,#ff8a5c)}
 #hp span{position:relative;display:block;text-align:center;line-height:16px}
-#skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-template-columns:repeat(3,62px);gap:9px;pointer-events:auto}
+#mastery{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 58px);width:170px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000}
+#mastery div{height:6px;background:#000a;border-radius:3px;overflow:hidden;margin-top:3px}
+#mastery i{display:block;height:100%;background:#8fdc5a}
+#skills{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 172px);display:grid;grid-auto-flow:column;gap:9px;pointer-events:auto}
 #skills button{width:62px;height:62px;border-radius:14px;border:2px solid #ffd34d;background:#b8430fdd;color:#fff;font:800 10px -apple-system,system-ui,sans-serif;touch-action:none}
-#mission{position:absolute;left:calc(env(safe-area-inset-left) + 12px);right:12px;top:calc(env(safe-area-inset-top) + 60px);font-size:12px;font-weight:700;color:#ffd23e;text-shadow:0 1px 3px #000}
-#boss{position:absolute;left:30px;right:30px;top:calc(env(safe-area-inset-top) + 82px);text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 3px #000}
-#boss div{height:10px;background:#000a;border:1px solid #e0b03c;border-radius:5px;overflow:hidden}
-#boss i{display:block;height:100%;background:#d9324f}
+#mission{position:absolute;left:calc(env(safe-area-inset-left) + 12px);right:12px;top:calc(env(safe-area-inset-top) + 92px);font-size:12px;font-weight:700;color:#ffd23e;text-shadow:0 1px 3px #000}
 #btn-talk{position:absolute;left:50%;top:44%;margin-left:-60px;width:120px;padding:13px;border-radius:24px;border:0;background:#ffd23e;color:#2a1656;font:800 15px -apple-system,system-ui,sans-serif;pointer-events:auto}
 #toast{position:absolute;left:12px;right:12px;top:22%;text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 6px #000}
 #floats{position:fixed;left:0;top:0;pointer-events:none}
@@ -123,9 +123,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
     <button id="btn-jump" type="button">PULO</button>
     <button id="btn-punch" type="button">SOCO</button>
   </div>
-  <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button></div>
+  <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button><button id="btn-skill3" type="button" hidden></button></div>
+  <div id="mastery" hidden><span id="mastery-text"></span><div><i id="mastery-fill"></i></div></div>
   <div id="mission" hidden></div>
-  <div id="boss" hidden><span>CHEFE MAFIOSO</span><div><i id="bossfill"></i></div></div>
   <button id="btn-talk" type="button" hidden>FALAR</button>
   <div id="toast" hidden></div>
 </div>
@@ -150,7 +150,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 0.5: missões</p>
+  <p class="tag">Versão 1.0: Ravoryx</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP</p>
 </div>
@@ -177,7 +177,7 @@ G.Store = (function () {
     { name: 'Tsukishiro', chance: 10, bonus: '+50% de moedas', coin: 1.5 }
   ];
   const SPIN = 2500, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, mastery: {} };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) Object.keys(data).forEach((k) => { if (s[k] !== undefined) data[k] = s[k]; });
@@ -185,6 +185,16 @@ G.Store = (function () {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
 
   const need = () => 50 + data.level * 10;
+
+  const mastery = (id) => data.mastery[id] || (data.mastery[id] = { lv: 1, xp: 0 });
+  const masteryNeed = (lv) => 30 + lv * 10;
+  function addMastery(id, n) {
+    const m = mastery(id); if (m.lv >= 20) return 0;
+    m.xp += n; let up = 0;
+    while (m.lv < 20 && m.xp >= masteryNeed(m.lv)) { m.xp -= masteryNeed(m.lv); m.lv++; up = m.lv; }
+    if (m.lv >= 20) m.xp = 0;
+    save(); return up;
+  }
 
   function random() {
     if (window.crypto && crypto.getRandomValues) return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
@@ -199,7 +209,7 @@ G.Store = (function () {
   const clan = () => CLANS.find((c) => c.name === data.clan) || {};
 
   return {
-    data, save, need, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
+    data, save, need, mastery, masteryNeed, addMastery, pick, random, RARITY, CLANS, SPIN, CLAN_SPIN, clan,
     spinCost: () => (data.freeSpirit ? 0 : SPIN),
     clanCost: () => (data.freeClan ? 0 : CLAN_SPIN),
     /* o resultado é decidido e salvo ANTES de qualquer animação */
@@ -232,7 +242,8 @@ G.Store = (function () {
     },
     stats() {
       const c = clan(), l = data.level - 1;
-      return { hp: 100 + l * 10 + (c.hp || 0), str: Math.round((10 + l * 2) * (c.str || 1)), def: Math.min(0.6, l * 0.02 + (c.def || 0)), spd: c.spd || 1 };
+      const boost = data.slots[data.active] === 'mitico' && mastery('mitico').lv >= 20 ? 1.2 : 1;
+      return { hp: Math.round((100 + l * 10 + (c.hp || 0)) * boost), str: Math.round((10 + l * 2) * (c.str || 1)), def: Math.min(0.6, l * 0.02 + (c.def || 0)), spd: c.spd || 1 };
     }
   };
 })();
@@ -242,7 +253,7 @@ G.Store = (function () {
    Geometria estática é juntada por material para gastar poucas draw calls. */
 window.G = window.G || {};
 G.World = (function () {
-  const LIMIT = 46;
+  const LIMIT = 56;
   const boxes = [];   // {minX,maxX,minZ,maxZ}
   const circles = []; // {x,z,r}
   const batches = new Map();
@@ -381,14 +392,14 @@ G.World = (function () {
     const walk = new THREE.MeshLambertMaterial({ map: noise('#b7a99c', 0.07, 3, 3, true) });
     const grass = new THREE.MeshLambertMaterial({ map: noise('#668355', 0.12, 8, 8) });
     const paint = mat('#e9e4d6'), yellow = mat('#d9a93f'), curb = mat('#8f8780');
-    flat(140, 140, asphalt, 0, 0, 0);
+    flat(170, 170, asphalt, 0, 0, 0);
     // quatro quarteirões elevados (calçadas); ruas em cruz com 8 m
     [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
-      box(42, 0.14, 42, walk, sx * 25, 0.07, sz * 25, 0, false);
-      box(0.25, 0.18, 42, curb, sx * 4.1, 0.09, sz * 25, 0, false);
-      box(42, 0.18, 0.25, curb, sx * 25, 0.09, sz * 4.1, 0, false);
+      box(52, 0.14, 52, walk, sx * 30, 0.07, sz * 30, 0, false);
+      box(0.25, 0.18, 52, curb, sx * 4.1, 0.09, sz * 30, 0, false);
+      box(52, 0.18, 0.25, curb, sx * 30, 0.09, sz * 4.1, 0, false);
     }));
-    for (let i = 8; i < 46; i += 4) [-i, i].forEach((p) => {
+    for (let i = 8; i < 56; i += 4) [-i, i].forEach((p) => {
       flat(0.15, 2, yellow, 0, 0.01, p);
       flat(2, 0.15, yellow, p, 0.01, 0);
     });
@@ -449,14 +460,19 @@ G.World = (function () {
     vending(-7, -9.5, '#c8362f', 1); vending(-7, -8.3, '#e8e6e0', 1); vending(7, -20.5, '#2f62a8', -1);
     // muros no limite da área
     const wall = mat('#8d8078'), L = LIMIT + 0.5;
-    [-25, 25].forEach((p) => {
-      box(42, 1.6, 0.5, wall, p, 0.8, -L); box(42, 1.6, 0.5, wall, p, 0.8, L);
-      box(0.5, 1.6, 42, wall, -L, 0.8, p); box(0.5, 1.6, 42, wall, L, 0.8, p);
+    [-30, 30].forEach((p) => {
+      box(52, 1.6, 0.5, wall, p, 0.8, -L); box(52, 1.6, 0.5, wall, p, 0.8, L);
+      box(0.5, 1.6, 52, wall, -L, 0.8, p); box(0.5, 1.6, 52, wall, L, 0.8, p);
+    });
+    // quadra nova na borda
+    [-38, -22, 22, 38].forEach((v) => {
+      building(-50, v, 7, 8, 5.6, 1, null); building(50, v, 7, 8, 8.4, -1, null);
+      tree(v, -51, v > 0); tree(v, 51, v < 0);
     });
     // silhuetas distantes
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2;
-      add(new THREE.ConeGeometry(14 + rnd() * 9, 9 + rnd() * 10, 6), mat('#4b4670'), Math.cos(a) * 85, 3, Math.sin(a) * 85, 0, false);
+      add(new THREE.ConeGeometry(14 + rnd() * 9, 9 + rnd() * 10, 6), mat('#4b4670'), Math.cos(a) * 100, 3, Math.sin(a) * 100, 0, false);
     }
     flush(scene);
   }
@@ -542,17 +558,434 @@ G.makeHuman = function (o) {
   const M = (c) => new THREE.MeshLambertMaterial({ color: c });
   const coat = M(o.coat), pants = M(o.pants), skin = M(o.skin || '#d9a57e'), extra = M(o.extra), dark = M('#141218');
   function add(p, geo, m, x, y, z) { const e = new THREE.Mesh(geo, m); e.position.set(x, y, z); e.castShadow = true; p.add(e); return e; }
-  const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-  add(g, new THREE.CylinderGeometry(0.31, 0.23, 0.68, 10), coat, 0, 1.2, 0).scale.z = 0.7;
-  add(g, new THREE.SphereGeometry(0.2, 12, 10), skin, 0, 1.78, 0);
-  [-0.07, 0.07].forEach((x) => add(g, new THREE.BoxGeometry(0.04, 0.04, 0.02), dark, x, 1.8, 0.19));
-  if (o.hat === 'bandana') { add(g, new THREE.CylinderGeometry(0.205, 0.205, 0.13, 12), extra, 0, 1.91, 0); add(g, new THREE.BoxGeometry(0.3, 0.1, 0.06), extra, 0, 1.7, 0.17); }
-  else if (o.hat === 'chapeu') { add(g, new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), dark, 0, 1.93, 0); add(g, new THREE.CylinderGeometry(0.17, 0.21, 0.2, 14), dark, 0, 2.04, 0); add(g, new THREE.CylinderGeometry(0.205, 0.212, 0.05, 14), extra, 0, 1.97, 0); add(g, new THREE.BoxGeometry(0.08, 0.46, 0.03), extra, 0, 1.24, 0.22); }
-  else { add(g, new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), extra, 0, 1.83, -0.02); add(g, new THREE.SphereGeometry(0.1, 8, 6), extra, 0, 1.95, -0.18); add(g, new THREE.BoxGeometry(0.62, 0.09, 0.04), extra, 0, 1.33, 0.22); }
-  const legs = [-0.14, 0.14].map((x) => { const p = pivot(x, 0.9); add(p, new THREE.CylinderGeometry(0.11, 0.085, 0.82, 8), pants, 0, -0.41, 0); add(p, new THREE.BoxGeometry(0.18, 0.11, 0.3), dark, 0, -0.84, 0.05); return p; });
-  const arms = [-0.39, 0.39].map((x) => { const p = pivot(x, 1.46); add(p, new THREE.CylinderGeometry(0.095, 0.07, 0.62, 8), coat, 0, -0.3, 0); add(p, new THREE.SphereGeometry(0.085, 8, 6), skin, 0, -0.64, 0); return p; });
-  return { g, mat: coat, legs, arms };
+  const grp = (p, x, y) => { const q = new THREE.Group(); q.position.set(x, y, 0); p.add(q); return q; };
+  const cyl = (p, a, b, h, m, y) => add(p, new THREE.CylinderGeometry(a, b, h, 9), m, 0, y, 0);
+  const body = grp(g, 0, 0), torso = grp(body, 0, 0.9);
+  cyl(torso, 0.31, 0.23, 0.68, coat, 0.3).scale.z = 0.7;
+  cyl(body, 0.23, 0.21, 0.16, pants, 0.92).scale.z = 0.7;
+  const head = grp(torso, 0, 0.88), H = grp(head, 0, -1.78);
+  add(H, new THREE.SphereGeometry(0.2, 12, 10), skin, 0, 1.78, 0);
+  [-0.07, 0.07].forEach((x) => add(H, new THREE.BoxGeometry(0.04, 0.04, 0.02), dark, x, 1.8, 0.19));
+  if (o.hat === 'bandana') { add(H, new THREE.CylinderGeometry(0.205, 0.205, 0.13, 12), extra, 0, 1.91, 0); add(H, new THREE.BoxGeometry(0.3, 0.1, 0.06), extra, 0, 1.7, 0.17); }
+  else if (o.hat === 'chapeu') { add(H, new THREE.CylinderGeometry(0.34, 0.34, 0.03, 16), dark, 0, 1.93, 0); add(H, new THREE.CylinderGeometry(0.17, 0.21, 0.2, 14), dark, 0, 2.04, 0); add(H, new THREE.CylinderGeometry(0.205, 0.212, 0.05, 14), extra, 0, 1.97, 0); add(torso, new THREE.BoxGeometry(0.08, 0.46, 0.03), extra, 0, 0.34, 0.22); }
+  else { add(H, new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), extra, 0, 1.83, -0.02); add(H, new THREE.SphereGeometry(0.1, 8, 6), extra, 0, 1.95, -0.18); add(torso, new THREE.BoxGeometry(0.62, 0.09, 0.04), extra, 0, 0.43, 0.22); }
+  const legs = [], knees = [], arms = [], elbows = [];
+  [-0.14, 0.14].forEach((x) => {
+    const hip = grp(body, x, 0.9); cyl(hip, 0.11, 0.09, 0.44, pants, -0.22);
+    const knee = grp(hip, 0, -0.43); cyl(knee, 0.09, 0.075, 0.42, pants, -0.2); add(knee, new THREE.BoxGeometry(0.18, 0.11, 0.3), dark, 0, -0.42, 0.05);
+    legs.push(hip); knees.push(knee);
+  });
+  [-0.39, 0.39].forEach((x) => {
+    const sh = grp(torso, x, 0.56); cyl(sh, 0.095, 0.08, 0.32, coat, -0.15);
+    const elbow = grp(sh, 0, -0.31); cyl(elbow, 0.08, 0.065, 0.3, coat, -0.14); add(elbow, new THREE.SphereGeometry(0.085, 8, 6), skin, 0, -0.33, 0);
+    arms.push(sh); elbows.push(elbow);
+  });
+  return { g, body, torso, head, mat: coat, legs, knees, arms, elbows };
 };
+</script>
+<script>
+/* RAVORYX: modelos 3D (híbrido, T-Rex, Mini Dino), animações e golpes. */
+window.G = window.G || {};
+(function () {
+  let scaleTex = null;
+  function scales() {
+    if (scaleTex) return scaleTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = 'rgba(0,0,0,.38)'; x.lineWidth = 2;
+    for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) { x.beginPath(); x.arc(i * 8 + (j % 2) * 4, j * 8, 5, 0, Math.PI); x.stroke(); }
+    scaleTex = new THREE.CanvasTexture(c);
+    scaleTex.wrapS = scaleTex.wrapT = THREE.RepeatWrapping; scaleTex.repeat.set(2, 2);
+    return scaleTex;
+  }
+  function kit() {
+    const materials = [];
+    const M = (color, skin) => {
+      const m = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.12, transparent: true });
+      if (skin) m.map = scales();
+      materials.push(m); return m;
+    };
+    const mats = { green: M('#3f9142', true), yellow: M('#f2c83c', true), claw: M('#f4efe0'), mouth: M('#8d1f35'), eye: M('#ff9a1f'), dark: M('#14210f') };
+    const add = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; p.add(o); return o; };
+    const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); p.add(g); return g; };
+    const ball = (p, r, m, x, y, z, sx, sy, sz) => { const o = add(p, new THREE.SphereGeometry(r, 12, 10), m, x, y, z); o.scale.set(sx || 1, sy || 1, sz || 1); return o; };
+    const cyl = (p, a, b, h, m, x, y, z) => add(p, new THREE.CylinderGeometry(a, b, h, 9), m, x, y, z);
+    const cone = (p, r, h, m, x, y, z, rx) => { const o = add(p, new THREE.ConeGeometry(r, h, 6), m, x, y, z); o.rotation.x = rx || 0; return o; };
+    const box = (p, w, h, d, m, x, y, z) => add(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+    /* cauda em corrente: verde em cima, amarela embaixo */
+    function tail(parent, x, y, z, r, len, n) {
+      const segs = []; let p = grp(parent, x, y, z);
+      for (let i = 0; i < n; i++) {
+        const rr = r * (1 - (i / n) * 0.85);
+        ball(p, rr, mats.green, 0, rr * 0.18, -len / 2, 1, 0.9, (len / rr) * 0.75);
+        ball(p, rr * 0.82, mats.yellow, 0, -rr * 0.34, -len / 2, 0.92, 0.75, (len / rr) * 0.85);
+        segs.push(p); p = grp(p, 0, 0, -len);
+      }
+      return segs;
+    }
+    return { materials, mats, grp, ball, cyl, cone, box, tail };
+  }
+
+  /* híbrido: altura ~1,9, pés em y=0 */
+  function hybrid() {
+    const k = kit(), { grp, ball, cyl, cone, mats } = k;
+    const root = new THREE.Group(), body = grp(root);
+    const torso = grp(body, 0, 0.92, 0);
+    cyl(torso, 0.31, 0.2, 0.68, mats.green, 0, 0.34, 0).scale.z = 0.75;
+    ball(torso, 0.21, mats.yellow, 0, 0.3, 0.1, 0.85, 1.45, 0.6);
+    ball(body, 0.22, mats.green, 0, 0.93, 0, 1, 0.8, 0.85);
+    const head = grp(torso, 0, 0.84, 0.04);
+    cyl(torso, 0.13, 0.16, 0.2, mats.green, 0, 0.7, 0.02);
+    ball(head, 0.2, mats.green, 0, 0.03, 0);
+    ball(head, 0.14, mats.green, 0, 0.03, 0.22, 0.95, 0.65, 1.5);
+    const jaw = grp(head, 0, -0.06, 0.06);
+    ball(jaw, 0.12, mats.yellow, 0, -0.03, 0.17, 0.9, 0.45, 1.55);
+    [-0.07, 0, 0.07].forEach((x) => cone(head, 0.022, 0.07, mats.claw, x, -0.07, 0.36, Math.PI));
+    [-0.13, 0.13].forEach((x) => { ball(head, 0.045, mats.eye, x, 0.09, 0.15); ball(head, 0.022, mats.dark, x * 1.14, 0.09, 0.18); });
+    const arms = [-1, 1].map((s) => {
+      const sh = grp(torso, s * 0.37, 0.56, 0);
+      ball(sh, 0.12, mats.green);
+      cyl(sh, 0.095, 0.075, 0.34, mats.green, 0, -0.17, 0);
+      const elbow = grp(sh, 0, -0.34, 0);
+      cyl(elbow, 0.08, 0.07, 0.3, mats.green, 0, -0.15, 0);
+      ball(elbow, 0.1, mats.yellow, 0, -0.33, 0.01);
+      [-0.065, 0, 0.065].forEach((x) => cone(elbow, 0.026, 0.2, mats.claw, x, -0.45, 0.07, Math.PI - 0.55));
+      return { sh, elbow };
+    });
+    const legs = [-1, 1].map((s) => {
+      const hip = grp(body, s * 0.17, 0.92, 0);
+      cyl(hip, 0.14, 0.095, 0.46, mats.green, 0, -0.22, 0.04).rotation.x = -0.18;
+      const knee = grp(hip, 0, -0.43, 0.08);
+      cyl(knee, 0.085, 0.07, 0.42, mats.green, 0, -0.19, -0.05).rotation.x = 0.28;
+      ball(knee, 0.11, mats.yellow, 0, -0.43, 0.03, 1, 0.6, 1.4);
+      [-0.08, 0, 0.08].forEach((x) => cone(knee, 0.035, 0.17, mats.claw, x, -0.45, 0.22, Math.PI / 2));
+      return { hip, knee };
+    });
+    const tail = k.tail(body, 0, 0.98, -0.12, 0.19, 0.19, 9);
+    function pose(t, st) {
+      const w = st.walk || 0, ph = st.phase || 0, atk = st.a || 0, s = Math.sin(ph);
+      legs[0].hip.rotation.x = -s * 0.65 * w; legs[1].hip.rotation.x = s * 0.65 * w;
+      legs[0].knee.rotation.x = Math.max(0, Math.cos(ph)) * 0.8 * w; legs[1].knee.rotation.x = Math.max(0, -Math.cos(ph)) * 0.8 * w;
+      body.position.y = Math.abs(Math.cos(ph)) * 0.06 * w + Math.sin(t * 2) * 0.012;
+      torso.rotation.set(0.14 + w * 0.14, 0, 0); jaw.rotation.x = 0.06 + Math.max(0, Math.sin(t * 1.3)) * 0.1;
+      head.rotation.set(-0.08, Math.sin(t * 0.7) * 0.18 * (1 - w), 0);
+      const set = (i, sx, ex, z) => { arms[i].sh.rotation.set(sx, 0, z); arms[i].elbow.rotation.x = ex; };
+      set(0, s * 0.45 * w - 0.25, -0.7, -0.22); set(1, -s * 0.45 * w - 0.25, -0.7, 0.22);
+      if (st.kind === 'claw') { const i = st.side; set(i, -2.3 + atk * 1.9, -0.9 + atk * 0.7, (i ? 1 : -1) * (0.7 - atk * 1.1)); torso.rotation.y = (i ? 1 : -1) * (0.45 - atk * 0.9); }
+      if (st.kind === 'heavy') { set(0, -2.7 + atk * 2.3, -0.6, -0.5 + atk * 0.6); set(1, -2.7 + atk * 2.3, -0.6, 0.5 - atk * 0.6); torso.rotation.x = -0.2 + atk * 0.65; jaw.rotation.x = 0.5; }
+      if (st.kind === 'barrage') [0, 1].forEach((i) => { const v = Math.sin(t * 30 + i * Math.PI); set(i, -1.4 - v * 0.75, -0.7 + v * 0.6, (i ? 1 : -1) * 0.15); });
+      if (st.kind === 'leap') { set(0, -2.6, -0.4, -0.4); set(1, -2.6, -0.4, 0.4); legs.forEach((l) => { l.hip.rotation.x = -0.9 * atk; l.knee.rotation.x = 1.5 * atk; }); }
+      if (st.kind === 'dash') { torso.rotation.x = 0.7; head.rotation.x = -0.5; set(0, -1.2, -0.3, -0.3); set(1, -1.2, -0.3, 0.3); }
+      if (st.kind === 'bite') { torso.rotation.x = 0.55 + atk * 0.4; jaw.rotation.x = 0.8 - atk * 0.8; head.rotation.x = atk * 0.3; }
+      const whip = st.kind === 'tail' ? atk : 0;
+      tail.forEach((g, i) => {
+        g.rotation.y = Math.sin(t * 2.2 - i * 0.55) * (0.08 + w * 0.08) + whip * 0.2;
+        g.rotation.x = i === 0 ? -0.42 + whip * 0.42 : 0.075 * (1 - whip) + Math.sin(t * 1.7 - i * 0.4) * 0.025;
+      });
+    }
+    return { root, materials: k.materials, pose };
+  }
+
+  /* T-Rex completo: corpo horizontal, altura ~2,7 */
+  function trex(mini) {
+    const k = kit(), { grp, ball, cyl, cone, box, mats } = k;
+    const root = new THREE.Group(), body = grp(root);
+    const trunk = grp(body, 0, 1.55, 0);
+    ball(trunk, 0.6, mats.green, 0, 0.05, 0, 0.95, 0.95, 1.55);
+    ball(trunk, 0.48, mats.yellow, 0, -0.2, 0.18, 0.92, 0.85, 1.6);
+    const neck = grp(trunk, 0, 0.3, 0.7);
+    ball(neck, 0.34, mats.green, 0, 0.16, 0.14, 0.95, 1.25, 1);
+    ball(neck, 0.25, mats.yellow, 0, 0.04, 0.26, 0.9, 1.25, 0.9);
+    const head = grp(neck, 0, 0.46, 0.34);
+    ball(head, 0.33, mats.green, 0, 0.04, 0.02, 1, 0.9, 1);
+    box(head, 0.4, 0.26, 0.62, mats.green, 0, 0.02, 0.45);
+    box(head, 0.34, 0.03, 0.56, mats.mouth, 0, -0.12, 0.45);
+    for (let i = 0; i < 5; i++) [-0.16, 0.16].forEach((x) => cone(head, 0.028, 0.11, mats.claw, x, -0.17, 0.24 + i * 0.12, Math.PI));
+    const jaw = grp(head, 0, -0.16, 0.14);
+    box(jaw, 0.34, 0.11, 0.6, mats.yellow, 0, -0.1, 0.3);
+    for (let i = 0; i < 4; i++) [-0.13, 0.13].forEach((x) => cone(jaw, 0.025, 0.09, mats.claw, x, -0.01, 0.2 + i * 0.12));
+    [-0.27, 0.27].forEach((x) => { ball(head, 0.07, mats.eye, x, 0.15, 0.2); ball(head, 0.035, mats.dark, x * 1.18, 0.15, 0.23); });
+    const arms = [-0.36, 0.36].map((x) => {
+      const a = grp(trunk, x, -0.12, 0.68);
+      cyl(a, 0.085, 0.06, 0.34, mats.green, 0, -0.14, 0.05).rotation.x = -0.4;
+      [-0.04, 0.04].forEach((dx) => cone(a, 0.025, 0.14, mats.claw, dx, -0.34, 0.17, Math.PI - 0.8));
+      return a;
+    });
+    const legs = [-0.46, 0.46].map((x) => {
+      const hip = grp(body, x, 1.45, -0.1);
+      ball(hip, 0.3, mats.green, 0, -0.2, 0.05, 0.75, 1.45, 1);
+      const knee = grp(hip, 0, -0.6, 0.18);
+      cyl(knee, 0.15, 0.11, 0.7, mats.green, 0, -0.32, -0.17).rotation.x = 0.45;
+      cyl(knee, 0.1, 0.12, 0.3, mats.yellow, 0, -0.67, -0.25);
+      ball(knee, 0.2, mats.yellow, 0, -0.77, -0.14, 1, 0.45, 1.5);
+      [-0.13, 0, 0.13].forEach((dx) => cone(knee, 0.055, 0.24, mats.claw, dx, -0.8, 0.2, Math.PI / 2));
+      return { hip, knee };
+    });
+    const tail = k.tail(trunk, 0, 0.05, -0.75, 0.45, 0.34, mini ? 7 : 10);
+    function pose(t, st) {
+      const w = st.walk || 0, ph = st.phase || 0, atk = st.a || 0, s = Math.sin(ph);
+      legs[0].hip.rotation.x = -s * 0.6 * w; legs[1].hip.rotation.x = s * 0.6 * w;
+      legs[0].knee.rotation.x = Math.max(0, Math.cos(ph)) * 0.7 * w; legs[1].knee.rotation.x = Math.max(0, -Math.cos(ph)) * 0.7 * w;
+      body.position.y = Math.abs(Math.cos(ph)) * 0.12 * w + Math.sin(t * 1.8) * 0.02;
+      trunk.rotation.set(-0.08 + w * 0.08, 0, s * 0.05 * w);
+      neck.rotation.set(0, Math.sin(t * 0.6) * 0.22 * (1 - w), 0); head.rotation.set(0, 0, 0); jaw.rotation.x = 0.08 + Math.max(0, Math.sin(t * 1.4)) * 0.1;
+      arms.forEach((a, i) => { a.rotation.x = Math.sin(t * 2.4 + i * 2) * 0.2; });
+      if (st.kind === 'butt') { neck.rotation.x = -0.45 + atk * 1.0; trunk.rotation.x = atk * 0.22; }
+      if (st.kind === 'heavy') { neck.rotation.x = -0.8 + atk * 1.6; trunk.rotation.x = -0.15 + atk * 0.45; jaw.rotation.x = 0.4; }
+      if (st.kind === 'bite') { jaw.rotation.x = 0.85 - atk * 0.75; neck.rotation.x = atk * 0.35; }
+      if (st.kind === 'shake') { jaw.rotation.x = 0.4; neck.rotation.x = -0.25; neck.rotation.y = Math.sin(t * 18) * 0.55; head.rotation.z = Math.sin(t * 18) * 0.35; }
+      if (st.kind === 'stomp') { legs[1].hip.rotation.x = -1.3 * atk; legs[1].knee.rotation.x = 1.4 * atk; trunk.rotation.z = -0.14 * atk; trunk.rotation.x = -0.2 * atk; }
+      if (st.kind === 'roar') { neck.rotation.x = -0.75 * atk; head.rotation.x = -0.35 * atk; jaw.rotation.x = 0.95 * atk; head.rotation.z = Math.sin(t * 45) * 0.06 * atk; }
+      if (st.kind === 'dash') { trunk.rotation.x = 0.18; neck.rotation.x = 0.2; jaw.rotation.x = 0.55; }
+      const whip = st.kind === 'tail' ? atk : 0;
+      tail.forEach((g, i) => {
+        g.rotation.y = Math.sin(t * 2 - i * 0.55) * (0.07 + w * 0.07) + whip * 0.2;
+        g.rotation.x = i === 0 ? -0.08 - whip * 0.1 : Math.sin(t * 1.6 - i * 0.4) * 0.025;
+      });
+    }
+    return { root, materials: k.materials, pose };
+  }
+  const dispose = (model) => {
+    model.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    model.materials.forEach((m) => m.dispose());
+  };
+  G.ravoryxModels = { hybrid, trex, dispose };
+
+  const SKILLS = {
+    hybrid: [{ label: 'GARRAS', name: 'Barragem de Garras', cd: 9, need: 1 }, { label: 'SALTO', name: 'Salto do Dinossauro', cd: 11, need: 1 }, { label: 'CAÇADA', name: 'Caçada Primitiva', cd: 13, need: 1 }, { label: 'CAUDA', name: 'Cauda Devastadora', cd: 10, need: 1 }],
+    trex: [{ label: 'MORDIDA', name: 'Mordida Apex', cd: 10, need: 16 }, { label: 'PISADA', name: 'Pisada Colossal', cd: 12, need: 16 }, { label: 'RUGIDO', name: 'Rugido Primitivo', cd: 25, need: 17 }, { label: 'INVESTIDA', name: 'Investida Predatória', cd: 15, need: 19 }]
+  };
+  G.RAVORYX_UNLOCKS = [[1, '4 habilidades híbridas'], [15, 'Despertar Primitivo (forma T-Rex)'], [16, 'Mordida Apex e Pisada Colossal'], [17, 'Rugido Primitivo e Mini Dino'], [19, 'Investida Predatória'], [20, '+17% de dano e +20% de vida']];
+
+  /* controlador em jogo. api: {scene, player, ui, near, damage, ring, pillar} */
+  G.Ravoryx = function (api) {
+    const { scene, player, ui, near, damage, ring, pillar } = api;
+    const S = G.Store, level = () => S.mastery('mitico').lv;
+    let form = 'hybrid', model = hybrid(), act = null, combo = 0, comboT = 0, phase = 0, t = 0, morph = 0, morphCd = 0, mini = null;
+    const cds = { hybrid: [0, 0, 0, 0], trex: [0, 0, 0, 0] };
+    const pos = () => model.root.position;
+    model.root.position.copy(player.root.position); model.root.rotation.y = player.root.rotation.y; scene.add(model.root);
+
+    const big = () => form === 'trex';
+    const power = () => (S.stats().str + 8) * (level() >= 20 ? 1.17 : 1) * (big() ? 1.35 : 1);
+    const dist = (e, p) => Math.hypot(e.g.position.x - p.x, e.g.position.z - p.z);
+    const nearest = (range, p) => near(range + 12).filter((e) => dist(e, p || player.root.position) < range).sort((a, b) => dist(a, p || player.root.position) - dist(b, p || player.root.position))[0];
+    const hit = (e, mult, knock) => damage(e, power() * mult, knock || 0, player.root.position);
+    function around(range, mult, knock, center, extra) {
+      near(range + 14).filter((e) => dist(e, center || pos()) < range).forEach((e) => { if (extra) extra(e); hit(e, mult, knock); });
+    }
+    function front(range, mult, knock) {
+      const p = pos(), r = model.root.rotation.y;
+      near(range + 14).filter((e) => dist(e, p) < range && Math.cos(Math.atan2(e.g.position.x - p.x, e.g.position.z - p.z) - r) > 0.1).forEach((e) => hit(e, mult, knock));
+    }
+    function hold(e) { e.held = 3; e.carried = true; e.wind = 0; }
+    function release(e) {
+      if (!e) return;
+      e.held = 0; e.carried = false; e.g.rotation.x = 0; e.g.position.y = 0; G.World.collide(e.g.position, 0.5);
+    }
+    const facing = (target) => { const p = pos(); if (target) model.root.rotation.y = Math.atan2(target.g.position.x - p.x, target.g.position.z - p.z); };
+    function place(target, gap) {
+      const p = pos(), pl = player.root.position, r = player.root.rotation.y;
+      if (target) {
+        const e = target.g.position, d = Math.hypot(e.x - pl.x, e.z - pl.z) || 1;
+        p.x = e.x - ((e.x - pl.x) / d) * gap; p.z = e.z - ((e.z - pl.z) / d) * gap; facing(target);
+      } else { p.x = pl.x + Math.sin(r) * 1.4; p.z = pl.z + Math.cos(r) * 1.4; model.root.rotation.y = r; }
+      G.World.collide(p, 0.4);
+    }
+    /* len em segundos; at: momentos (0..1) em que o golpe acerta */
+    function start(o) { o.t = 0; o.hits = (o.at || []).slice(); act = o; }
+
+    function m1() {
+      if (morph > 0 || (act && !(act.m1 && act.t > act.len * 0.65))) return;
+      combo = comboT > 0 ? (combo + 1) % 4 : 0; comboT = 1.2;
+      const gap = big() ? 2.1 : 1.1, range = big() ? 3.4 : 2.2, target = nearest(big() ? 6 : 5);
+      place(target, gap);
+      const mult = [1, 1, 1.3, 2.2][combo];
+      let kind, side = 0, spin = false;
+      if (combo === 2) { kind = 'tail'; spin = true; }
+      else if (big()) kind = combo === 3 ? 'heavy' : 'butt';
+      else if (combo === 3) kind = 'heavy';
+      else { kind = 'claw'; side = combo === 0 ? 1 : 0; }
+      start({ m1: true, kind, side, spin, len: combo === 3 ? 0.6 : combo === 2 ? 0.55 : 0.36, at: [0.55],
+        onHit() { if (spin) around(range + 0.3, mult, 1.2); else front(range, mult, combo === 3 ? 1.6 : 0.3); ring(pos().x + Math.sin(model.root.rotation.y), pos().z + Math.cos(model.root.rotation.y), combo === 3 ? '#ffd23e' : '#b7f27a', spin ? range : 1.2); } });
+    }
+
+    function skill(i) {
+      const info = SKILLS[form][i], lv = level();
+      if (lv < info.need) return ui.toast(info.name + ' libera na Mastery ' + info.need);
+      if (cds[form][i] > 0) return ui.toast('Habilidade recarregando');
+      if (act || morph > 0) return ui.toast('Espere o golpe terminar');
+      const fwd = () => ({ x: Math.sin(player.root.rotation.y), z: Math.cos(player.root.rotation.y) });
+      if (form === 'trex' && i === 0 && !nearest(7)) return ui.toast('Chegue mais perto de um inimigo');
+      cds[form][i] = info.cd; ui.toast(info.name + '!');
+      if (form === 'hybrid') {
+        if (i === 0) {
+          const target = nearest(5); place(target, 1.1);
+          const at = []; for (let n = 1; n <= 11; n++) at.push(n / 12);
+          start({ kind: 'barrage', len: 1.8, at, onHit() { front(2.3, 0.32, 0.03); } });
+        } else if (i === 1) {
+          const target = nearest(9), d = fwd(), from = { x: pos().x, z: pos().z };
+          const to = target ? { x: target.g.position.x, z: target.g.position.z } : { x: player.root.position.x + d.x * 5, z: player.root.position.z + d.z * 5 };
+          start({ kind: 'leap', len: 0.95, at: [0.97],
+            move(k) { pos().x = from.x + (to.x - from.x) * k; pos().z = from.z + (to.z - from.z) * k; G.World.collide(pos(), 0.4); pos().y += Math.sin(k * Math.PI) * 3.2; },
+            onHit() { const p = pos(); around(4.5, 2.6, 2.2); ring(p.x, p.z, '#ffd23e', 4.5); ring(p.x, p.z, '#b7f27a', 2.8); pillar(p.x, p.z, '#cda86a'); } });
+        } else if (i === 2) {
+          place(null); model.root.rotation.y = player.root.rotation.y;
+          let victim = null;
+          start({ kind: 'dash', len: 0.8,
+            move(k, dt, a) {
+              const p = pos(), r = model.root.rotation.y;
+              if (!victim) {
+                p.x += Math.sin(r) * 15 * dt; p.z += Math.cos(r) * 15 * dt; G.World.collide(p, 0.4);
+                victim = near(30).find((e) => dist(e, p) < 1.3) || null;
+                if (victim) {
+                  hold(victim); victim.g.rotation.x = -1.45; victim.g.position.y = 0.3; hit(victim, 1, 0);
+                  a.kind = 'bite'; a.t = 0; a.len = 1; a.hits = [0.7];
+                  a.onHit = () => { hit(victim, 2.6, 0); ring(victim.g.position.x, victim.g.position.z, '#ff4d6d', 1.6); };
+                }
+              } else facing(victim);
+            },
+            end() { release(victim); } });
+        } else {
+          place(nearest(4), 1.3);
+          start({ kind: 'tail', spin: 2, len: 0.85, at: [0.3, 0.75], onHit() { around(4.2, 1.2, 1.8); ring(pos().x, pos().z, '#b7f27a', 4); } });
+        }
+      } else if (i === 0) {
+        const victim = nearest(7); place(victim, 2.0); hold(victim);
+        start({ kind: 'shake', len: 1.6, at: [0.2, 0.45, 0.7, 0.93],
+          move(k) {
+            const r = model.root.rotation.y, side = Math.sin(t * 18) * 0.7;
+            victim.g.position.x = pos().x + Math.sin(r) * 1.9 + Math.cos(r) * side; victim.g.position.z = pos().z + Math.cos(r) * 1.9 - Math.sin(r) * side; victim.g.position.y = 1.2; victim.g.rotation.x = -1.3;
+          },
+          onHit() { hit(victim, 0.9, 0); },
+          end() { if (victim.dead <= 0) { release(victim); damage(victim, 1, 7, pos()); } else release(victim); ring(victim.g.position.x, victim.g.position.z, '#ffd23e', 2.5); } });
+      } else if (i === 1) {
+        place(nearest(6), 2);
+        start({ kind: 'stomp', len: 1.15, at: [0.72], onHit() { const p = pos(); around(6.5, 3.2, 1.5, p, (e) => { e.stun = 1.2; }); ring(p.x, p.z, '#ffd23e', 6.5); ring(p.x, p.z, '#cda86a', 4); } });
+      } else if (i === 2) {
+        place(null);
+        start({ kind: 'roar', len: 1.5, at: [0.35, 0.55, 0.75],
+          onHit() { const p = pos(); around(9, 0.6, 0.6, p, (e) => { e.stun = 1; e.wind = 0; }); ring(p.x, p.z, '#fff1c4', 9); },
+          end() { spawnMini(); } });
+      } else {
+        place(null); model.root.rotation.y = player.root.rotation.y;
+        let victim = null, ticks = 0;
+        start({ kind: 'dash', len: 1.1,
+          move(k, dt, a) {
+            const p = pos(), r = model.root.rotation.y;
+            if (a.kind !== 'dash') return;
+            p.x += Math.sin(r) * 11 * dt; p.z += Math.cos(r) * 11 * dt; G.World.collide(p, 0.9);
+            if (!victim) { victim = near(30).find((e) => dist(e, p) < 2.3) || null; if (victim) { hold(victim); hit(victim, 1, 0); } }
+            else {
+              victim.g.position.x = p.x + Math.sin(r) * 1.8; victim.g.position.z = p.z + Math.cos(r) * 1.8; victim.g.position.y = 0.25; victim.g.rotation.x = -1.2;
+              ticks -= dt; if (ticks <= 0) { ticks = 0.2; hit(victim, 0.35, 0); ring(victim.g.position.x, victim.g.position.z, '#cda86a', 1); }
+            }
+            if (k > 0.96 && victim) {
+              a.kind = 'bite'; a.t = 0; a.len = 0.7; a.hits = [0.6];
+              a.onHit = () => { hit(victim, 2.8, 0); ring(victim.g.position.x, victim.g.position.z, '#ff4d6d', 2); };
+            }
+          },
+          end() { release(victim); } });
+      }
+    }
+
+    function transform() {
+      if (level() < 15) return ui.toast('Despertar Primitivo libera na Mastery 15');
+      if (morphCd > 0 || act || morph > 0) return;
+      morph = 1.4; morphCd = 4; removeMini();
+      ui.toast(form === 'hybrid' ? 'DESPERTAR PRIMITIVO!' : 'Forma híbrida');
+      const p = pos(); pillar(p.x, p.z, '#b7f27a'); ring(p.x, p.z, '#ffd23e', 5);
+    }
+    function swap() {
+      const old = model, p = old.root.position;
+      form = form === 'hybrid' ? 'trex' : 'hybrid';
+      model = form === 'trex' ? trex() : hybrid();
+      model.root.position.copy(p); model.root.rotation.y = old.root.rotation.y;
+      scene.remove(old.root); dispose(old); scene.add(model.root);
+      ring(p.x, p.z, '#fff1c4', 6); ring(p.x, p.z, '#3f9142', 4); pillar(p.x, p.z, '#ffd23e');
+    }
+
+    function spawnMini() {
+      removeMini();
+      const m = trex(true); m.root.scale.setScalar(0.34);
+      m.root.position.copy(pos()); m.root.position.x += 1.4; G.World.collide(m.root.position, 0.3); scene.add(m.root);
+      const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#6dff7a' }));
+      bar.position.set(0, 3.4, 0); bar.scale.set(2.2, 0.22, 1); m.root.add(bar);
+      mini = { model: m, bar, g: m.root, hp: 40, time: 20, cd: 0, bite: 0, phase: 0 };
+      pillar(m.root.position.x, m.root.position.z, '#6dff7a'); ui.toast('Mini Dino chegou!');
+    }
+    function removeMini() { if (mini) { scene.remove(mini.g); dispose(mini.model); mini = null; } }
+    function updateMini(dt) {
+      if (!mini) return;
+      mini.time -= dt; mini.cd -= dt; mini.bite = Math.max(0, mini.bite - dt * 3);
+      if (mini.hp <= 0 || mini.time <= 0) { ring(mini.g.position.x, mini.g.position.z, '#6dff7a', 1.5); return removeMini(); }
+      const p = mini.g.position, target = nearest(10, p);
+      const goal = target ? target.g.position : player.root.position, stop = target ? 1.2 : 2;
+      const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz);
+      let walk = 0;
+      if (d > stop) { p.x += (dx / d) * 5 * dt; p.z += (dz / d) * 5 * dt; G.World.collide(p, 0.3); walk = 1; mini.phase += dt * 14; }
+      else if (target && mini.cd <= 0) { mini.cd = 1.1; mini.bite = 1; damage(target, 15, 0.1, p); }
+      p.y = G.World.groundY(p.x, p.z);
+      mini.g.rotation.y = Math.atan2(dx, dz);
+      mini.bar.scale.x = 2.2 * Math.max(0, mini.hp / 40);
+      mini.model.pose(t, { walk, phase: mini.phase, kind: mini.bite > 0 ? 'bite' : null, a: Math.sin(mini.bite * Math.PI) });
+    }
+
+    return {
+      m1, skill, transform,
+      get form() { return form; },
+      get group() { return model.root; },
+      get mini() { return mini; },
+      get bar() { const lv = level(); return SKILLS[form].map((s, i) => ({ label: s.label, cd: cds[form][i], lock: lv < s.need ? s.need : 0 })); },
+      get morphInfo() { return { label: form === 'hybrid' ? 'T-REX' : 'HÍBRIDO', lock: level() < 15 ? 15 : 0, cd: morphCd }; },
+      update(dt) {
+        t += dt; comboT -= dt; morphCd = Math.max(0, morphCd - dt);
+        Object.keys(cds).forEach((f) => cds[f].forEach((v, i) => { cds[f][i] = Math.max(0, v - dt); }));
+        updateMini(dt);
+        const p = pos(), pl = player.root.position;
+        const st = { walk: 0, phase };
+        if (morph > 0) {
+          const before = morph; morph -= dt;
+          if (before > 0.7 && morph <= 0.7) swap();
+          const k = morph > 0.7 ? (morph - 0.7) / 0.7 : 1 - Math.max(0, morph) / 0.7;
+          model.root.scale.setScalar(0.25 + 0.75 * k); model.root.rotation.y += dt * 14 * (1 - k);
+          model.root.position.y = G.World.groundY(p.x, p.z) + (1 - k) * 1.2;
+          if (morph <= 0) model.root.scale.setScalar(1);
+          st.kind = big() ? 'roar' : null; st.a = k;
+        } else if (act) {
+          act.t += dt;
+          const k = Math.min(1, act.t / act.len), cur = act;
+          p.y = G.World.groundY(p.x, p.z);
+          if (cur.move) cur.move(k, dt, cur);
+          const k2 = Math.min(1, cur.t / cur.len);
+          while (cur.hits.length && k2 >= cur.hits[0]) { cur.hits.shift(); cur.onHit(); }
+          if (cur.spin) model.root.rotation.y += dt * (Math.PI * 2 * (cur.spin === 2 ? 2 : 1)) / cur.len;
+          st.kind = cur.kind; st.side = cur.side; st.a = Math.sin(k2 * Math.PI);
+          if (k2 >= 1) { if (cur.end) cur.end(); act = null; }
+        } else {
+          const r = player.root.rotation.y, side = big() ? 2.4 : 1.2, back = big() ? 1.6 : 0.5;
+          const x = pl.x + Math.cos(r) * side - Math.sin(r) * back, z = pl.z - Math.sin(r) * side - Math.cos(r) * back;
+          const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+          if (d > 14) { p.x = x; p.z = z; }
+          else if (d > 0.25) {
+            const v = Math.min(d * 4, 8.5) * dt;
+            p.x += (dx / d) * v; p.z += (dz / d) * v; G.World.collide(p, 0.4);
+            phase += v * (big() ? 1.8 : 3); st.walk = Math.min(1, d); st.phase = phase;
+          }
+          const face = d > 0.6 ? Math.atan2(dx, dz) : r;
+          model.root.rotation.y += Math.atan2(Math.sin(face - model.root.rotation.y), Math.cos(face - model.root.rotation.y)) * Math.min(1, dt * 9);
+          p.y = G.World.groundY(p.x, p.z);
+        }
+        model.pose(t, st);
+      },
+      dispose() {
+        if (act && act.end) { const a = act; act = null; if (a.kind !== 'roar') a.end(); }
+        removeMini(); scene.remove(model.root); dispose(model);
+      }
+    };
+  };
+})();
 </script>
 <script>
 /* Seis espíritos originais: modelo 3D, invocação, idle, ataque e habilidade. */
@@ -563,11 +996,17 @@ G.SPIRITS = {
   raro: { name: 'Koi Celeste', special: 'Maré Curativa', desc: 'Recupera 40% da vida', dmg: 10, rate: 1.2, cd: 16, color: '#4ea8ff' },
   epico: { name: 'Kasa Ventania', special: 'Redemoinho', desc: 'Arremessa os inimigos', dmg: 13, rate: 1.1, cd: 13, color: '#b66bff' },
   lendario: { name: 'Tengu Trovão', special: 'Queda de Raio', desc: 'Raio forte em quem estiver perto', dmg: 17, rate: 1.0, cd: 13, color: '#ffd23e' },
-  mitico: { name: 'Ryu Lanterna', special: 'Espiral de Fogo', desc: 'Queima todos ao redor', dmg: 21, rate: 0.9, cd: 15, color: '#ff4d6d' },
+  mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#8fdc5a' },
   cromatico: { name: 'Kitsune Prisma', special: 'Aurora', desc: 'Dano enorme em área e cura total', dmg: 28, rate: 0.75, cd: 20, color: '#7dfff0' }
 };
 
 G.makeSpirit = function (id) {
+  if (id === 'mitico') {
+    const m = G.ravoryxModels.hybrid(), group = new THREE.Group(), model = new THREE.Group();
+    m.root.position.set(0, -1, 0); model.add(m.root); group.add(model);
+    return { group, model, materials: m.materials, animate(t) { m.pose(t, {}); },
+      setOpacity(v) { m.materials.forEach((x) => { x.opacity = v; }); }, dispose() { G.ravoryxModels.dispose(m); } };
+  }
   const group = new THREE.Group(), model = new THREE.Group();
   group.add(model);
   const mats = [], anim = [];
@@ -658,18 +1097,6 @@ G.makeSpirit = function (id) {
     const drum = add(new THREE.TorusGeometry(0.46, 0.025, 6, 32), gold, 0, 0.32, -0.25);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ball(0.07, gold, Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0, drum); }
     anim.push((t) => { drum.rotation.z = t; });
-  } else if (id === 'mitico') {
-    const scale = M('#c9243f', 0.35), belly = M('#ffb45a', 0.5), horn = M('#fff1c4', 0.4), lamp = M('#ffd070', 1);
-    const head = pivot(0, 0.2, 0.55);
-    cube(0.36, 0.28, 0.4, scale, 0, 0, 0, head); cube(0.28, 0.14, 0.28, belly, 0, -0.08, 0.28, head);
-    [-1, 1].forEach((s) => { const h = cone(0.05, 0.42, horn, s * 0.14, 0.26, -0.14, head); h.rotation.x = -0.8; ball(0.05, lamp, s * 0.13, 0.08, 0.2, head); });
-    const seg = [];
-    for (let i = 0; i < 14; i++) { const r = 0.19 - i * 0.01; const s = ball(r, i % 2 ? scale : belly, 0, 0, 0); cone(r * 0.5, r * 1.4, horn, 0, r, 0, s); seg.push(s); }
-    const lantern = ball(0.11, lamp, 0, -0.16, 0.85);
-    anim.push((t, a) => {
-      seg.forEach((s, i) => s.position.set(Math.sin(t * 2.4 - i * 0.55) * (0.1 + i * 0.025), 0.15 + Math.cos(t * 2.4 - i * 0.55) * 0.16, 0.35 - i * 0.14));
-      head.position.z = 0.55 + a * 0.45; head.rotation.x = -a * 0.4; lantern.position.y = -0.16 + Math.sin(t * 3) * 0.05;
-    });
   } else {
     const white = M('#f7f3ff', 0.55), gem = M('#7dfff0', 0.9), dark = M('#24184a', 0);
     ball(0.28, white, 0, 0, 0).scale.set(0.9, 0.95, 1.4);
@@ -936,7 +1363,7 @@ G.Controls = function (onRecenter) {
     e.preventDefault(); state.run = !state.run;
     run.classList.toggle('on', state.run); run.setAttribute('aria-pressed', state.run);
   });
-  ['jump', 'punch', 'summon', 'special', 'skill0', 'skill1', 'skill2'].forEach((n) =>
+  ['jump', 'punch', 'summon', 'special', 'skill0', 'skill1', 'skill2', 'skill3'].forEach((n) =>
     $('btn-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push(n); }));
   const guard = $('btn-guard');
   guard.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guard = true; guard.classList.add('on'); capture(guard, e); });
@@ -1076,7 +1503,7 @@ G.Combat = function (scene, player, ui) {
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.05, 0.42, 8), markMat); bar.position.y = 0.22; mark.add(bar);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), markMat); dot.position.y = -0.12; mark.add(dot);
   scene.add(mark);
-  let hp = S.stats().hp, t = 0, income = 0, spirit = null, spiritId = null, out = false;
+  let hp = S.stats().hp, t = 0, income = 0, spirit = null, spiritId = null, out = false, rex = null;
   let grow = 0, strike = 0, hitT = 0, special = 0;
   const effects = [], shots = [];
   const skillCd = [0, 0, 0];
@@ -1152,7 +1579,8 @@ G.Combat = function (scene, player, ui) {
     h.g.scale.setScalar(T.scale); h.g.position.set(sp[0], 0, sp[1]); scene.add(h.g);
     const life = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#ff4d5e' }));
     life.position.set(0, 2.35, 0); life.scale.set(0.8, 0.09, 1); h.g.add(life);
-    return { type, T, g: h.g, mat: h.mat, legs: h.legs, arms: h.arms, life, sp, hp: T.hp, max: T.hp, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0, held: 0 };
+    h.g.rotation.order = 'YXZ';
+    return { type, T, g: h.g, h, mat: h.mat, legs: h.legs, arms: h.arms, life, phase: Math.random() * 6, die: 0, carried: false, sp, hp: T.hp, max: T.hp, wind: 0, rest: 0, stun: 0, flash: 0, dead: 0, held: 0 };
   }
   const enemies = SPAWNS.map(makeEnemy);
 
@@ -1165,14 +1593,20 @@ G.Combat = function (scene, player, ui) {
     m.position.set(x, 4.5, z); scene.add(m); effects.push({ m, t: 0, len: 0.45, size: 0 });
   }
 
+  function masteryGain(n) {
+    if (!out) return;
+    const up = S.addMastery(spiritId, n);
+    if (up) { ui.toast(G.SPIRITS[spiritId].name + ': Mastery ' + up + '!'); if (up === 20 && spiritId === 'mitico') hp = S.stats().hp; }
+  }
   function damageEnemy(en, dmg, knock, from) {
     if (en.dead > 0) return;
+    masteryGain(1);
     en.hp -= dmg; en.flash = 0.15;
     const p = en.g.position, dx = p.x - from.x, dz = p.z - from.z, d = Math.hypot(dx, dz) || 1;
     p.x += (dx / d) * knock; p.z += (dz / d) * knock; G.World.collide(p, 0.5);
     ui.floating(p, Math.round(dmg), '#ffe08a');
     if (en.hp <= 0) {
-      en.dead = en.T.respawn; en.g.visible = false; ring(p.x, p.z, '#ffd23e', 2.5);
+      en.dead = en.T.respawn; en.die = 0.7; en.life.visible = false; masteryGain(en.type === 'chefe' ? 100 : 20); ring(p.x, p.z, '#ffd23e', 2.5);
       ui.floating(p, '+' + S.coins(en.T.coins) + ' moedas', '#ffcc33');
       const done = G.Missions.kill(en.type);
       if (done) {
@@ -1186,14 +1620,16 @@ G.Combat = function (scene, player, ui) {
   function dismiss() {
     stopSkills();
     if (spirit) { scene.remove(spirit.group); spirit.dispose(); spirit = null; }
+    if (rex) { rex.dispose(); rex = null; hp = Math.min(hp, S.stats().hp); }
     out = false; spiritId = null;
   }
   function summon() {
     const id = S.data.slots[S.data.active];
     if (!id) return ui.toast('Você ainda não tem um espírito. Abra o MENU e gire!');
-    if (out) { ring(spirit.group.position.x, spirit.group.position.z, G.SPIRITS[spiritId].color, 1.5); return dismiss(); }
-    spiritId = id; spirit = G.makeSpirit(id); out = true; grow = 0;
-    spirit.group.position.copy(player.root.position); scene.add(spirit.group);
+    if (out) { const q = rex ? rex.group.position : spirit.group.position; ring(q.x, q.z, G.SPIRITS[spiritId].color, 1.5); return dismiss(); }
+    spiritId = id; out = true; grow = 0;
+    if (id === 'mitico') rex = G.Ravoryx({ scene, player, ui, near, damage: damageEnemy, ring, pillar });
+    else { spirit = G.makeSpirit(id); spirit.group.position.copy(player.root.position); scene.add(spirit.group); }
     ring(player.root.position.x, player.root.position.z, G.SPIRITS[id].color, 3); pillar(player.root.position.x, player.root.position.z, G.SPIRITS[id].color);
     ui.toast(G.SPIRITS[id].name + '!');
   }
@@ -1201,6 +1637,7 @@ G.Combat = function (scene, player, ui) {
     if (!out) return ui.toast('Invoque um espírito primeiro');
     if (special > 0) return ui.toast('Habilidade recarregando');
     if (spiritId === 'comum') return;
+    if (rex) return rex.transform();
     const sp = G.SPIRITS[spiritId], p = player.root.position, str = S.stats().str;
     special = sp.cd; strike = 1;
     ui.toast(sp.special + '!');
@@ -1208,7 +1645,6 @@ G.Combat = function (scene, player, ui) {
     if (spiritId === 'raro') { const max = S.stats().hp; hp = Math.min(max, hp + max * 0.4); ring(p.x, p.z, sp.color, 3); pillar(p.x, p.z, sp.color); }
     else if (spiritId === 'epico') area(6, 2.2, 6);
     else if (spiritId === 'lendario') area(11, 3.5, 1, (e) => pillar(e.g.position.x, e.g.position.z, sp.color));
-    else if (spiritId === 'mitico') { area(7, 4, 2, (e) => pillar(e.g.position.x, e.g.position.z, '#ff8a3d')); ring(p.x, p.z, '#ffb45a', 5); }
     else { area(12, 6, 3, (e) => pillar(e.g.position.x, e.g.position.z, '#7dfff0')); ['#ff5d8f', '#ffd23e', '#7dfff0', '#b66bff'].forEach((c, i) => ring(p.x, p.z, c, 3 + i * 2.5)); hp = S.stats().hp; }
   }
 
@@ -1218,10 +1654,13 @@ G.Combat = function (scene, player, ui) {
     get hasSpirit() { return out; },
     get cooldown() { return special; },
     summon, special: useSpecial, dismiss,
-    skill0: () => useSkill(0), skill1: () => useSkill(1), skill2: () => useSkill(2),
+    skill3: () => { if (rex) rex.skill(3); },
+    get rex() { return rex; },
+    skill0: () => (rex ? rex.skill(0) : useSkill(0)), skill1: () => (rex ? rex.skill(1) : useSkill(1)), skill2: () => (rex ? rex.skill(2) : useSkill(2)),
     skillCd,
     get spiritId() { return out ? spiritId : null; },
     punch() {
+      if (rex) return rex.m1();
       const hit = player.punch(); if (!hit) return;
       const p = player.root.position, r = player.root.rotation.y;
       near(hit.range).forEach((e) => {
@@ -1229,7 +1668,7 @@ G.Combat = function (scene, player, ui) {
         if (Math.cos(a - r) > 0.2) damageEnemy(e, S.stats().str * hit.power, 0.4 * hit.power, p);
       });
     },
-    revive() { hp = S.stats().hp; player.reset(); dismiss(); enemies.forEach((e) => { e.g.position.set(e.sp[0], 0, e.sp[1]); e.wind = 0; e.rest = 2; e.held = 0; e.hp = e.max; }); },
+    revive() { hp = S.stats().hp; player.reset(); dismiss(); enemies.forEach((e) => { e.g.position.set(e.sp[0], 0, e.sp[1]); e.wind = 0; e.rest = 2; e.held = 0; e.carried = false; e.hp = e.max; e.dead = 0; e.die = 0; e.g.visible = true; e.life.visible = true; e.g.rotation.x = 0; }); },
     get nearNpc() { return Math.hypot(player.root.position.x - NPC.x, player.root.position.z - NPC.z) < 3.2; },
     get boss() { const b = enemies.find((e) => e.type === 'chefe'); return b.dead <= 0 && Math.hypot(b.g.position.x - player.root.position.x, b.g.position.z - player.root.position.z) < 14 ? b : null; },
     update(dt) {
@@ -1237,55 +1676,91 @@ G.Combat = function (scene, player, ui) {
       const p = player.root.position, st = S.stats();
       player.spdMult = st.spd;
       income += dt; if (income >= 6) { income = 0; S.coins(25); }
+      { // Vigia Aiko: respira, olha para você e acena
+        const d = Math.hypot(p.x - NPC.x, p.z - NPC.z), close = d < 6;
+        const face = close ? Math.atan2(p.x - NPC.x, p.z - NPC.z) : 1.2;
+        npc.g.rotation.y += Math.atan2(Math.sin(face - npc.g.rotation.y), Math.cos(face - npc.g.rotation.y)) * Math.min(1, dt * 4);
+        npc.torso.rotation.x = Math.sin(t * 1.8) * 0.025; npc.torso.rotation.z = Math.sin(t * 0.7) * 0.03;
+        npc.head.rotation.y = close ? 0 : Math.sin(t * 0.5) * 0.6; npc.head.rotation.x = Math.sin(t * 1.8) * 0.04;
+        const wave = close && !S.data.mission;
+        npc.arms[1].rotation.set(0, 0, wave ? 2.5 : 0.12); npc.elbows[1].rotation.z = wave ? 0.5 + Math.sin(t * 7) * 0.45 : 0;
+        npc.arms[0].rotation.set(Math.sin(t * 1.8) * 0.04, 0, -0.12); npc.elbows[0].rotation.x = -0.25;
+      }
       mark.position.set(NPC.x, 2.55 + Math.sin(t * 3) * 0.1, NPC.z); mark.visible = !S.data.mission;
-      npc.arms[1].rotation.z = 0.15 + Math.sin(t * 2) * 0.08;
       const held = out ? fireSkills(dt) : (fireSkills(dt), null);
+      const ally = rex && rex.mini;
       enemies.forEach((e) => {
-        const g = e.g.position;
+        const g = e.g.position, h = e.h;
         if (e.dead > 0) {
           e.dead -= dt;
-          if (e.dead <= 0) { e.hp = e.max; g.set(e.sp[0], 0, e.sp[1]); e.g.visible = true; e.rest = 1.5; }
+          if (e.die > 0) { // queda antes de sumir
+            e.die -= dt; e.g.rotation.x = -1.5 * Math.min(1, (0.7 - e.die) / 0.35);
+            h.arms[0].rotation.z = -1; h.arms[1].rotation.z = 1;
+            if (e.die <= 0) e.g.visible = false;
+          }
+          if (e.dead <= 0) { e.hp = e.max; g.set(e.sp[0], 0, e.sp[1]); e.g.visible = true; e.life.visible = true; e.g.rotation.x = 0; e.die = 0; e.rest = 1.5; e.carried = false; e.held = 0; }
           return;
         }
-        const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), big = e.T.scale;
+        let aim = p, toAlly = false;
+        if (ally && Math.hypot(ally.g.position.x - g.x, ally.g.position.z - g.z) < Math.hypot(p.x - g.x, p.z - g.z)) { aim = ally.g.position; toAlly = true; }
+        const dx = aim.x - g.x, dz = aim.z - g.z, d = Math.hypot(dx, dz), big = e.T.scale, k = Math.min(1, dt * 12);
         e.flash -= dt; e.rest -= dt; e.stun -= dt;
         e.life.scale.x = 0.8 * Math.max(0, e.hp / e.max);
         e.mat.emissive.set(e.flash > 0 ? '#ffffff' : e.wind > 0 ? '#a8102c' : e.stun > 0 ? '#3a4a66' : '#000000');
         const floor = G.World.groundY(g.x, g.z);
-        if (e.held > 0) { // preso pelo espírito
-          g.y = grab && grab.e === e ? floor + 0.7 : floor;
-          e.held -= dt; return;
+        const q = { legL: 0, legR: 0, knL: 0, knR: 0, armL: 0, armR: 0, elL: -0.25, elR: -0.25, tx: Math.sin(t * 2 + e.sp[0]) * 0.03, ty: 0, hy: Math.sin(t * 0.8 + e.sp[1]) * 0.45, y: 0 };
+        const apply = () => {
+          h.legs[0].rotation.x += (q.legL - h.legs[0].rotation.x) * k; h.legs[1].rotation.x += (q.legR - h.legs[1].rotation.x) * k;
+          h.knees[0].rotation.x += (q.knL - h.knees[0].rotation.x) * k; h.knees[1].rotation.x += (q.knR - h.knees[1].rotation.x) * k;
+          h.arms[0].rotation.x += (q.armL - h.arms[0].rotation.x) * k; h.arms[1].rotation.x += (q.armR - h.arms[1].rotation.x) * k;
+          h.arms[0].rotation.z = -0.1; h.arms[1].rotation.z = 0.1;
+          h.elbows[0].rotation.x += (q.elL - h.elbows[0].rotation.x) * k; h.elbows[1].rotation.x += (q.elR - h.elbows[1].rotation.x) * k;
+          h.torso.rotation.x += (q.tx - h.torso.rotation.x) * k; h.torso.rotation.y += (q.ty - h.torso.rotation.y) * k;
+          h.head.rotation.y += (q.hy - h.head.rotation.y) * k;
+          h.body.position.y += (q.y - h.body.position.y) * k;
+        };
+        if (e.held > 0) { // preso: se debate
+          if (!e.carried) g.y = grab && grab.e === e ? floor + 0.7 : floor;
+          e.held -= dt;
+          Object.assign(q, { legL: Math.sin(t * 16) * 0.7, legR: -Math.sin(t * 16) * 0.7, knL: 0.8, knR: 0.8, armL: -2 + Math.sin(t * 19), armR: -2 - Math.sin(t * 19), hy: Math.sin(t * 14) * 0.4 });
+          if (e.held <= 0) { e.carried = false; e.g.rotation.x = 0; }
+          return apply();
         }
         g.y = floor;
-        if (e.stun > 0) return;
+        if (e.flash > 0) { q.tx = -0.45; q.armL = 0.5; q.armR = 0.4; }
+        if (e.stun > 0) { q.tx = 0.3; q.hy = Math.sin(t * 6) * 0.5; return apply(); }
         const reach = 1.3 + big * 0.5;
         if (e.wind > 0) {
-          e.wind -= dt; e.arms[1].rotation.x = -2.6 + Math.max(0, e.wind) * 1.2;
+          e.wind -= dt;
+          Object.assign(q, { armR: -2.7 + Math.max(0, e.wind), elR: -1.1, armL: -0.6, elL: -1.3, ty: -0.5, tx: -0.12, legL: -0.35, legR: 0.3, knL: 0.4, hy: 0 });
           if (e.wind <= 0) {
-            e.rest = 1.3; e.arms[1].rotation.x = -0.6;
-            if (d < reach + 0.3 && !(player.airborne && p.y > 0.8)) {
+            e.rest = 1.3; e.strike = 0.25;
+            if (d < reach + 0.3 && toAlly) { ally.hp -= e.T.dmg; ui.floating(ally.g.position, '-' + e.T.dmg, '#ff9a6b'); }
+            else if (d < reach + 0.3 && !(player.airborne && p.y > 0.8)) {
               const dmg = Math.round(e.T.dmg * (1 - st.def) * (player.guarding ? 0.25 : 1));
               hp -= dmg; player.flinch(); ui.floating(p, '-' + dmg, player.guarding ? '#9ad1ff' : '#ff6b6b');
               if (!player.guarding) ui.hurt();
               if (hp <= 0) { hp = 0; ui.defeat(); }
             }
           }
-          return;
+          return apply();
         }
         const home = Math.hypot(e.sp[0] - g.x, e.sp[1] - g.z);
         let tx = e.sp[0] + Math.sin(t * 0.4 + e.sp[1]) * 1.5, tz = e.sp[1], v = 0.8;
-        if (d < 8 && home < 16) { tx = p.x; tz = p.z; v = e.T.speed; }
+        if (d < 8 && home < 16) { tx = aim.x; tz = aim.z; v = e.T.speed; }
         const mx = tx - g.x, mz = tz - g.z, md = Math.hypot(mx, mz);
-        let walking = false;
-        if (v > 1 && d < reach) { if (e.rest <= 0) e.wind = 0.6; }
-        else if (md > 0.3) { walking = true; g.x += (mx / md) * v * dt; g.z += (mz / md) * v * dt; G.World.collide(g, 0.4 * big); }
-        const swing = walking ? Math.sin(t * v * 3.4 + e.sp[0]) * 0.55 : 0;
-        e.legs[0].rotation.x = swing; e.legs[1].rotation.x = -swing;
-        e.arms[0].rotation.x = -swing * 0.8;
-        e.arms[1].rotation.x += (swing * 0.8 - e.arms[1].rotation.x) * Math.min(1, dt * 8);
-        e.g.rotation.y = Math.atan2(mx, mz);
+        if (v > 1 && d < reach) { if (e.rest <= 0) e.wind = 0.6; Object.assign(q, { armL: -0.7, armR: -0.7, elL: -1.5, elR: -1.5, legL: -0.2, legR: 0.2, knL: 0.25, hy: 0 }); }
+        else if (md > 0.3) {
+          g.x += (mx / md) * v * dt; g.z += (mz / md) * v * dt; G.World.collide(g, 0.4 * big);
+          e.phase += v * dt * 3; const s = Math.sin(e.phase), c = Math.cos(e.phase), run = v > 1 ? 1 : 0.55;
+          Object.assign(q, { legL: -s * 0.7 * run, legR: s * 0.7 * run, knL: Math.max(0, c) * 1.1 * run, knR: Math.max(0, -c) * 1.1 * run, armL: s * 0.7 * run, armR: -s * 0.7 * run, elL: -0.3 - run * 0.7, elR: -0.3 - run * 0.7, tx: run * 0.18, ty: s * 0.12, y: Math.abs(c) * 0.06 * run, hy: 0 });
+        }
+        if (e.strike > 0) { e.strike -= dt; Object.assign(q, { armR: -0.9, elR: 0, ty: 0.55, tx: 0.3, legL: -0.5, knL: 0.5 }); }
+        if (md > 0.05 || v > 1) e.g.rotation.y += Math.atan2(Math.sin(Math.atan2(mx, mz) - e.g.rotation.y), Math.cos(Math.atan2(mx, mz) - e.g.rotation.y)) * Math.min(1, dt * 9);
+        apply();
       });
-      if (out) {
+      if (rex) rex.update(dt);
+      if (out && spirit) {
         const sp = G.SPIRITS[spiritId], s = spirit.group.position, r = player.root.rotation.y;
         grow = Math.min(1, grow + dt * 1.6);
         const target = near(8).sort((a, b) => Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z) - Math.hypot(b.g.position.x - p.x, b.g.position.z - p.z))[0];
@@ -1468,6 +1943,13 @@ G.UI = function (hooks) {
       if (!id) return el(content, 'div', 'card empty', 'Vazio');
       card(content, id, true);
       const on = S.data.active === i;
+      const m = S.mastery(id);
+      el(content, 'div', 'xp').appendChild(document.createElement('i')).style.width = (m.lv >= 20 ? 100 : (m.xp / S.masteryNeed(m.lv)) * 100) + '%';
+      el(content, 'small', null, 'Mastery ' + m.lv + '/20' + (m.lv >= 20 ? ' • MÁXIMA' : ' • ' + m.xp + '/' + S.masteryNeed(m.lv)));
+      if (id === 'mitico') {
+        const list = el(content, 'div', 'odds');
+        G.RAVORYX_UNLOCKS.forEach(([lv, text]) => { const x = el(list, 'div'); el(x, 'span', null, (m.lv >= lv ? '✓ ' : '🔒 ') + text); el(x, 'b', null, 'M' + lv); });
+      }
       btn(content, on ? 'EM USO ✓' : 'USAR', () => { S.data.active = i; S.save(); hooks.changed(); slots(); }, on ? 'primary' : '', on);
     });
   }
@@ -1587,19 +2069,27 @@ G.UI = function (hooks) {
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
       sp.style.opacity = combat.hasSpirit && combat.cooldown <= 0 ? 1 : 0.5;
-      const fenix = combat.spiritId === 'comum';
-      $('skills').hidden = !fenix; sp.hidden = false; sp.style.visibility = fenix ? 'hidden' : 'visible';
-      if (fenix) G.SPIRITS.comum.skills.forEach((k, i) => {
-        const b = $('btn-skill' + i), cd = combat.skillCd[i];
-        b.textContent = cd > 0 ? Math.ceil(cd) + 's' : k.label; b.style.opacity = cd > 0 ? 0.5 : 1;
-      });
-      $('btn-talk').hidden = !combat.nearNpc;
-      const m = G.Missions.current(), tr = $('mission');
-      tr.hidden = !m;
-      if (m) tr.textContent = m.name + ': ' + S.data.mission.n + '/' + m.goal + ' • ' + m.where;
-      const boss = combat.boss;
-      $('boss').hidden = !boss;
-      if (boss) $('bossfill').style.width = (boss.hp / boss.max) * 100 + '%';
+      const rex = combat.rex;
+      const bar = rex ? rex.bar : combat.spiritId === 'comum' ? G.SPIRITS.comum.skills.map((k, i) => ({ label: k.label, cd: combat.skillCd[i], lock: 0 })) : null;
+      $('skills').hidden = !bar;
+      sp.style.visibility = combat.spiritId === 'comum' ? 'hidden' : 'visible';
+      if (bar) for (let i = 0; i < 4; i++) {
+        const b = $('btn-skill' + i), k = bar[i];
+        b.hidden = !k; if (!k) continue;
+        const text = k.lock ? '🔒 M' + k.lock : k.cd > 0 ? Math.ceil(k.cd) + 's' : k.label;
+        if (b.textContent !== text) b.textContent = text;
+        b.style.opacity = k.lock || k.cd > 0 ? 0.45 : 1;
+      }
+      if (rex) { const i = rex.morphInfo; sp.textContent = i.lock ? '🔒 M15' : i.label; sp.style.opacity = i.lock || i.cd > 0 ? 0.45 : 1; }
+      const hitBtn = $('btn-punch'), label = rex ? 'M1' : 'SOCO';
+      if (hitBtn.textContent !== label) hitBtn.textContent = label;
+      const id = combat.spiritId, mb = $('mastery');
+      mb.hidden = !id;
+      if (id) {
+        const ms = S.mastery(id);
+        $('mastery-text').textContent = G.SPIRITS[id].name + ' • Mastery ' + ms.lv;
+        $('mastery-fill').style.width = (ms.lv >= 20 ? 100 : (ms.xp / S.masteryNeed(ms.lv)) * 100) + '%';
+      }
       toastTimer -= dt; if (toastTimer <= 0) $('toast').hidden = true;
       for (let i = floats.length - 1; i >= 0; i--) {
         const f = floats[i]; f.t += dt; f.p.y += dt;
@@ -1628,7 +2118,7 @@ G.UI = function (hooks) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#d98f7a', 35, 105);
+  scene.fog = new THREE.Fog('#d98f7a', 40, 118);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 
   // céu em gradiente (entardecer)
