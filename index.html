@@ -191,7 +191,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 2.4: Salamyr no ombro</p>
+  <p class="tag">Versão 2.5: grama e tecido ao vento</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: ao sul da praça</p>
 </div>
@@ -874,9 +874,9 @@ G.World = (function () {
     wall(-46, 50.75, 0.5, 10.5);                                       // oeste
     wall(-8, 46.75, 0.5, 2.5); wall(-8, 54.25, 0.5, 3.5);              // leste, portão principal
     // portão principal com placa e lanternas
-    [48.2, 52.3].forEach((z) => { box(0.5, 3.8, 0.5, dark, -8, 1.9, z); solid(-8, z, 0.5, 0.5, true); });
-    box(0.55, 0.6, 4.9, dark, -8, 3.85, 50.25);
-    sign('黒影組', '#5a0f18', 3.4, -7.7, 3.85, 50.25, Math.PI / 2);
+    [48.2, 52.3].forEach((z) => { box(0.5, 5.8, 0.5, dark, -8, 2.9, z); solid(-8, z, 0.5, 0.5, true); });
+    box(0.55, 0.6, 4.9, dark, -8, 5.9, 50.25);
+    sign('黒影組', '#5a0f18', 3.4, -7.7, 5.9, 50.25, Math.PI / 2);
     const lantern = (x, y, z) => { add(new THREE.SphereGeometry(0.26, 10, 8), mat('#ff5a3c', { emissive: '#c8281a' }), x, y, z, 0, false); halos.push(['rgba(255,80,50,.8)', 1.2, x, y, z]); };
     lantern(-7.7, 2.9, 48.2); lantern(-7.7, 2.9, 52.3);
     // galpão do chefe no fundo
@@ -918,6 +918,9 @@ G.World = (function () {
     const { x: cx, z: cz, w, d } = CAVE;
     flat(w, d, mat('#4a423c'), cx, 0.03, cz);
     add(new THREE.PlaneGeometry(w + 2, d + 2).rotateX(Math.PI / 2), mat('#1c1716', { emissive: '#0b0808' }), cx, 6.6, cz, 0, false);
+    const shade = mat('#2a2422', { emissive: '#120e0d' });
+    [[cx, cz + d / 2 + 2.2, Math.PI, w + 8], [cx, cz - d / 2 - 2.2, 0, w + 8], [cx - w / 2 - 2.2, cz, Math.PI / 2, d + 8], [cx + w / 2 + 2.2, cz, -Math.PI / 2, d + 8]]
+      .forEach(([x, z, ry, len]) => add(new THREE.PlaneGeometry(len, 7), shade, x, 3.4, z, ry, false));
     for (let i = 0; i <= 8; i++) {
       const z = cz - d / 2 + (d / 8) * i;
       [-1, 1].forEach((s) => { stone(2.1 + rnd() * 0.7, i % 2 ? rock : rock2, cx + s * (w / 2 + 0.5), 1.1, z); stone(2 + rnd(), rock2, cx + s * (w / 2 + 0.9), 4, z + 1); });
@@ -949,6 +952,71 @@ G.World = (function () {
     if (p.z < 100 && Math.abs(p.x - DOOR.x) < 1.4 && p.z > DOOR.z - 0.3 && p.z < DOOR.z + 1.2) return { x: CAVE.x, z: CAVE.z - CAVE.d / 2 + 4, yaw: 0, inside: true };
     if (p.z > 100 && Math.abs(p.x - CAVE.x) < 1.6 && p.z < CAVE.z - CAVE.d / 2 + 2.3) return { x: DOOR.x, z: DOOR.z - 2.2, yaw: Math.PI, inside: false };
     return null;
+  }
+
+  /* grama instanciada: só na pracinha e na Mata Selvagem (fora da trilha e das arenas) */
+  const wind = { uTime: { value: 0 }, uPlayer: { value: null } };
+  function grassField(scene) {
+    const pos = [], col = [], nor = [];
+    const base = [0.40, 0.52, 0.30], tip = [0.66, 0.78, 0.42];
+    for (let i = 0; i < 4; i++) { // tufo de 4 folhas
+      const a = i * 1.7, ox = Math.cos(a) * 0.09, oz = Math.sin(a) * 0.09, sx = -Math.sin(a) * 0.035, sz = Math.cos(a) * 0.035, h = 0.22 + (i % 3) * 0.06;
+      pos.push(ox - sx, 0, oz - sz, ox + sx, 0, oz + sz, ox * 2.1, h, oz * 2.1);
+      pos.push(ox + sx, 0, oz + sz, ox - sx, 0, oz - sz, ox * 2.1, h, oz * 2.1); // verso
+      col.push(...base, ...base, ...tip, ...base, ...base, ...tip);
+      for (let n = 0; n < 6; n++) nor.push(0, 1, 0);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    wind.uPlayer.value = new THREE.Vector3(0, 0, 999);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = wind.uTime; shader.uniforms.uPlayer = wind.uPlayer;
+      shader.vertexShader = 'uniform float uTime;\nuniform vec3 uPlayer;\n' + shader.vertexShader.replace('#include <begin_vertex>', [
+        '#include <begin_vertex>',
+        'vec3 at = instanceMatrix[3].xyz;',
+        'float bend = position.y * position.y * 2.4;',
+        'vec2 push = vec2(sin(uTime * 1.9 + at.x * 0.55 + at.z * 0.4), cos(uTime * 1.3 + at.z * 0.7)) * 0.32;',
+        'vec2 away = at.xz - uPlayer.xz;',
+        'float near = max(0.0, 1.0 - length(away) / 1.3);',
+        'push += normalize(away + vec2(0.001)) * near * 1.6;',
+        // desfaz o giro do tufo para todos dobrarem para o mesmo lado do vento
+        'mat2 turn = mat2(instanceMatrix[0].x, instanceMatrix[2].x, instanceMatrix[0].z, instanceMatrix[2].z);',
+        'push = turn * push / max(0.01, dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz));',
+        'transformed.xz += push * bend;',
+        'transformed.y -= near * bend * 0.5;'
+      ].join('\n'));
+    };
+    const spots = [];
+    const scatter = (x0, x1, z0, z1, step, y, skip) => {
+      for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
+        const px = x + (rnd() - 0.5) * step, pz = z + (rnd() - 0.5) * step;
+        if (px < x0 || px > x1 || pz < z0 || pz > z1 || skip(px, pz)) continue;
+        spots.push([px, y, pz]);
+      }
+    };
+    const dense = G.gfx.high ? 1 : 1.5;
+    scatter(9.3, 28.7, 9.3, 28.7, 0.52 * dense, 0.15, (x, z) => Math.hypot(x - 19, z - 19) < 2.4 || (Math.abs(x - 19) < 1.4 && (Math.abs(z - 13.5) < 0.6 || Math.abs(z - 24.5) < 0.6)));
+    scatter(-55, 55, -121, -60, 1 * dense, 0.02, (x, z) => Math.abs(x) < 4 || Math.hypot(x + 28, z + 96) < 12.4 || Math.hypot(x - 28, z + 100) < 12.4 ||
+      (Math.abs(x + 14) < 8.3 && Math.abs(z + 92) < 2.3) || (Math.abs(x - 14) < 8.3 && Math.abs(z + 96) < 2.3));
+    const mesh = new THREE.InstancedMesh(geo, material, spots.length);
+    const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
+    spots.forEach(([x, y, z], i) => {
+      const s = 0.75 + rnd() * 0.65;
+      m.makeRotationY(rnd() * 6.28); m.scale(size.set(s, s, s)); m.setPosition(x, y, z);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, c.setHSL(0.2 + rnd() * 0.1, 0.25, 0.72 + rnd() * 0.2));
+    });
+    mesh.frustumCulled = false; mesh.receiveShadow = true;
+    scene.add(mesh);
+    return spots.length;
+  }
+  let grassCount = 0;
+  function update(dt, player) {
+    wind.uTime.value += dt;
+    if (wind.uPlayer.value) wind.uPlayer.value.copy(player);
   }
 
   function build(scene) {
@@ -1019,6 +1087,7 @@ G.World = (function () {
       add(new THREE.ConeGeometry(14 + rnd() * 9, 9 + rnd() * 10, 6), mat('#4b4670'), Math.cos(a) * 110, 3, -32 + Math.sin(a) * 140, 0, false);
     }
     flush(scene);
+    grassCount = grassField(scene);
     halos.forEach((h) => G.gfx.halo(scene, h[0], h[1], h[2], h[3], h[4]));
     if (G.gfx.high) { // raios de sol entre os prédios
       const ray = G.gfx.beamMaterial('255,190,130', 0.13);
@@ -1077,7 +1146,7 @@ G.World = (function () {
   const inside = (x, z) => (z > 100 && (Math.abs(x - CAVE.x) > CAVE.w / 2 - 0.6 || Math.abs(z - CAVE.z) > CAVE.d / 2 - 0.6)) || boxes.some((b) => !b.low && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3);
   const groundY = (x, z) => (z <= 100 && Math.abs(x) > 4 && Math.abs(z) > 4 && z > -LIMIT ? 0.14 : 0);
 
-  return { build, collide, inside, groundY, portal, DOOR, CAVE, BASE };
+  return { build, update, get grassCount() { return grassCount; }, collide, inside, groundY, portal, DOOR, CAVE, BASE };
 })();
 </script>
 <script>
@@ -2445,9 +2514,9 @@ G.death12Scythe = function () {
 
     /* manto e capuz (só na transformação) */
     const cloth = lam('#1b1028', 0.25, { side: THREE.DoubleSide }), trim = lam('#8a2be2', 0.9, { side: THREE.DoubleSide });
-    const cape = grp(player.torso, 0, 0, -0.02), hood = grp(player.head, 0, 0.02, -0.01);
-    mesh(cape, geo(new THREE.CylinderGeometry(0.37, 0.6, 1.35, 20, 1, true, Math.PI - 2.1, 4.2)), cloth, 0, -0.1, 0).scale.z = 0.75;
-    mesh(cape, geo(new THREE.CylinderGeometry(0.6, 0.63, 0.07, 20, 1, true, Math.PI - 2.1, 4.2)), trim, 0, -0.8, 0).scale.z = 0.75;
+    const cape = grp(player.torso, 0, 0.55, -0.02), hood = grp(player.head, 0, 0.02, -0.01);
+    mesh(cape, geo(new THREE.CylinderGeometry(0.37, 0.6, 1.35, 20, 1, true, Math.PI - 2.1, 4.2)), cloth, 0, -0.65, 0).scale.z = 0.75;
+    mesh(cape, geo(new THREE.CylinderGeometry(0.6, 0.63, 0.07, 20, 1, true, Math.PI - 2.1, 4.2)), trim, 0, -1.35, 0).scale.z = 0.75;
     mesh(hood, geo(new THREE.SphereGeometry(0.27, 16, 12, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.78)), cloth, 0, 0, 0);
     const tipc = mesh(hood, geo(new THREE.ConeGeometry(0.13, 0.3, 8)), cloth, 0, 0.17, -0.2); tipc.rotation.x = -1.1;
     cape.visible = hood.visible = false;
@@ -2709,6 +2778,7 @@ G.death12Scythe = function () {
         if (k >= 1) { if (!x.pull) { scene.remove(x.g); x.m.dispose(); heal(20); } extras.splice(i, 1); }
       }
       scythe.pose(t);
+      if (on()) { const c = player.cloth; cape.rotation.x = Math.max(0, c.x * 0.85 + c.flutter); cape.rotation.z = c.z * 0.5; }
       // foice sempre no ângulo pedido, seja qual for a posição do braço
       scythe.root.parent.rotation.x = pitch - (player.armR.sh.rotation.x + player.armR.elbow.rotation.x) - player.torso.rotation.x;
       if (Math.random() < dt * (on() ? 26 : 7)) V.spawn(p.x + (Math.random() - 0.5) * 1.1, p.y + 0.2 + Math.random() * (on() ? 1.8 : 1.2), p.z + (Math.random() - 0.5) * 1.1, { color: Math.random() < 0.5 ? '#8a2be2' : '#3a1466', size: on() ? 0.45 : 0.18, vy: 0.9, life: 0.55 });
@@ -3067,14 +3137,23 @@ G.Player = function (scene) {
   part(u, C(0.13, 0.14, 0.13), coat, 0, up(1.56), 0); part(u, C(0.27, 0.29, 0.26), coat, 0, up(0.86), 0).scale.z = 0.72;
   [1.42, 1.29, 1.16, 1.03, 0.9].forEach((y) => part(u, S(0.027), gold, 0, up(y), 0.215));
   const s = tops.Sobretudo;
-  [-1, 1].forEach((k) => { const tail = part(s, B(0.22, 0.72, 0.05), coat, k * 0.17, up(0.58), -0.06); tail.rotation.z = k * 0.1; part(s, B(0.11, 0.34, 0.05), accent, k * 0.11, up(1.36), 0.19).rotation.z = -k * 0.35; part(s, B(0.05, 0.75, 0.3), coat, k * 0.27, up(0.57), -0.02).rotation.z = k * 0.12; });
-  part(s, B(0.48, 0.74, 0.05), coat, 0, up(0.56), -0.19); part(s, C(0.25, 0.25, 0.07), dark, 0, up(0.93), 0).scale.z = 0.75; part(s, B(0.09, 0.08, 0.04), gold, 0, up(0.93), 0.19);
+  /* cada pano do sobretudo pende de uma dobradiça na cintura */
+  const hinge = (x, z) => group(s, x, up(0.93), z), flaps = [];
+  const back = hinge(0, -0.19); part(back, B(0.48, 0.74, 0.05), coat, 0, -0.37, 0); flaps.push([back, 1, 0]);
+  [-1, 1].forEach((k) => {
+    const front = hinge(k * 0.17, -0.06); part(front, B(0.22, 0.72, 0.05), coat, 0, -0.35, 0).rotation.z = k * 0.1; flaps.push([front, 0.55, k]);
+    const side = hinge(k * 0.26, -0.02); part(side, B(0.05, 0.75, 0.3), coat, k * 0.02, -0.36, 0).rotation.z = k * 0.12; flaps.push([side, 0.75, k]);
+    part(s, B(0.11, 0.34, 0.05), accent, k * 0.11, up(1.36), 0.19).rotation.z = -k * 0.35;
+  });
+  part(s, C(0.25, 0.25, 0.07), dark, 0, up(0.93), 0).scale.z = 0.75; part(s, B(0.09, 0.08, 0.04), gold, 0, up(0.93), 0.19);
   const o = tops.Ombreiras;
   [-1, 1].forEach((k) => { part(o, S(0.15), accent, k * 0.34, up(1.49), 0).scale.set(1.3, 0.7, 1.1); part(o, new THREE.ConeGeometry(0.07, 0.17, 6), gold, k * 0.45, up(1.57), 0).rotation.z = -k * 0.7; part(o, B(0.07, 0.62, 0.04), dark, 0, up(1.25), 0.195).rotation.z = k * 0.55; });
   part(o, C(0.245, 0.245, 0.09), gold, 0, up(0.94), 0).scale.z = 0.73;
   const e = tops.Extravagante;
   part(e, C(0.14, 0.14, 0.14), accent, 0, up(1.56), 0);
-  const scarf = part(e, B(0.14, 0.75, 0.04), accent, 0.14, up(1.18), -0.24);
+  const scarf = group(e, 0.14, up(1.52), -0.24); // cachecol em duas partes
+  part(scarf, B(0.14, 0.4, 0.04), accent, 0, -0.2, 0);
+  const scarfTip = group(scarf, 0, -0.39, 0); part(scarfTip, B(0.13, 0.38, 0.035), accent, 0, -0.18, 0);
   for (let i = 0; i < 5; i++) part(e, S(0.04), gold, -0.16 + i * 0.08, up(1.36 - Math.sin(i / 4 * Math.PI) * 0.12), 0.21);
   [-1, 1].forEach((k) => { part(e, new THREE.TorusGeometry(0.075, 0.022, 6, 16), gold, k * 0.3, up(1.52), 0.08); part(e, new THREE.ConeGeometry(0.09, 0.34, 4), accent, k * 0.19, up(1.67), -0.13).rotation.z = -k * 0.45; });
 
@@ -3090,11 +3169,29 @@ G.Player = function (scene) {
   let speed = 0, phase = 0, t = 0, vy = 0, air = 0, grounded = true, land = 0, punch = null, combo = 0, comboT = 0, hurt = 0;
   root.position.set(1.5, 0, 10);
   root.rotation.y = Math.PI;
+  /* tecido: mola simples que joga o pano para trás ao correr/pular e para o lado ao virar */
+  const cloth = { x: 0, z: 0, vx: 0, vz: 0, flutter: 0, yaw: Math.PI };
+  function sway(dt, k) {
+    const turn = Math.atan2(Math.sin(root.rotation.y - cloth.yaw), Math.cos(root.rotation.y - cloth.yaw)) / Math.max(dt, 0.001);
+    cloth.yaw = root.rotation.y;
+    const wantX = Math.min(1.25, speed * 0.11 + (grounded ? 0 : Math.max(0.15, -vy * 0.09)));
+    const wantZ = Math.max(-0.5, Math.min(0.5, turn * 0.06));
+    cloth.vx += ((wantX - cloth.x) * 60 - cloth.vx * 7) * dt; cloth.x += cloth.vx * dt;
+    cloth.vz += ((wantZ - cloth.z) * 45 - cloth.vz * 6) * dt; cloth.z += cloth.vz * dt;
+    cloth.flutter = Math.sin(t * (5 + speed)) * (0.025 + k * 0.1);
+    flaps.forEach(([g, amount, side]) => {
+      g.rotation.x = Math.max(0, cloth.x * amount + cloth.flutter * (side < 0 ? -0.6 : 1) * amount);
+      g.rotation.z = cloth.z * 0.6 + side * cloth.x * 0.12;
+    });
+    scarf.rotation.x = 0.1 + cloth.x * 0.9 + cloth.flutter; scarf.rotation.z = cloth.z;
+    scarfTip.rotation.x = cloth.x * 0.35 + Math.sin(t * (6 + speed) - 1.2) * (0.05 + k * 0.22);
+  }
 
   return {
     root,
     torso, head,
     armR: arms[1],
+    cloth,
     override: null,
     spin: 0,
     spdMult: 1,
@@ -3222,7 +3319,7 @@ G.Player = function (scene) {
       arms[0].elbow.rotation.x = pose.elL; arms[1].elbow.rotation.x = pose.elR;
       torso.rotation.set(pose.tx, pose.ty, 0);
       body.position.y = pose.y; body.rotation.y = this.spin;
-      scarf.rotation.x = 0.1 + k * 0.5 + Math.sin(t * 5) * 0.06;
+      sway(dt, k);
     }
   };
 };
@@ -4542,6 +4639,7 @@ G.UI = function (hooks) {
       combat.update(dt);
       G.VFX.update(dt);
     } else if (mode !== 'menu') player.update(dt, still, false);
+    if (mode !== 'menu') G.World.update(dt, player.root.position);
     if (mode === 'creator') preview(); else cam.update(dt, input);
     ui.hud(dt, camera, combat);
     const p = player.root.position;
