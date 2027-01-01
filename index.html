@@ -143,6 +143,60 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #fade{position:fixed;top:0;left:0;right:0;bottom:0;background:#05030a;color:#cfffa0;display:flex;align-items:center;justify-content:center;font:900 22px -apple-system,system-ui,sans-serif;pointer-events:none;z-index:6;animation:fadeout 1.1s forwards}
 #fade[hidden]{display:none}
 @keyframes fadeout{0%,45%{opacity:1}100%{opacity:0}}
+
+
+/* ===== Interface moderna (2.9): só aparência; posições e funções iguais ===== */
+#actions button,#btn-dash{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font-size:9.5px;font-weight:800;letter-spacing:.05em;border:1.5px solid #ffffff55;background:linear-gradient(160deg,#4a3f78d9,#171229e6);box-shadow:0 4px 12px #0007,inset 0 1px 0 #ffffff40,inset 0 -8px 14px #0005;text-shadow:0 1px 2px #000a}
+#actions button::before,#btn-dash::before{content:"";width:22px;height:22px;flex-shrink:0;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;filter:drop-shadow(0 1px 1px #000a)}
+#btn-punch{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 8a2 2 0 0 1 3.5-1.3A2 2 0 0 1 12 6a2 2 0 0 1 3.5.4A2 2 0 0 1 19 8v6c0 4-3 7-7 7h-1c-3 0-6-3-6-7z'/%3E%3C/svg%3E")}
+#btn-jump{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l8 9h-5v6H9v-6H4zM6 19h12v3H6z'/%3E%3C/svg%3E")}
+#btn-guard{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z'/%3E%3C/svg%3E")}
+#btn-run{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4l9 8-9 8zM12 4l9 8-9 8z'/%3E%3C/svg%3E")}
+#btn-dash{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 1L4 14h6l-2 9 12-14h-7z'/%3E%3C/svg%3E")}
+#btn-summon{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3C/svg%3E")}
+#btn-special{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c1 5 8 7 8 14a8 8 0 0 1-16 0c0-3 2-6 4-7 0 2 1 3 2 3 0-4 0-7 2-10z'/%3E%3C/svg%3E")}
+#actions #btn-punch{background:linear-gradient(160deg,#ff6b6b,#b3173f);border-color:#ffc2c2aa;box-shadow:0 4px 14px #e0244f77,inset 0 1px 0 #ffffff66,inset 0 -8px 14px #0004}
+#actions #btn-punch::before{width:26px;height:26px}
+#actions #btn-summon{border-color:#c49bffcc}
+#actions #btn-special{border-color:#ffb35ccc}
+#btn-dash{border-color:#9be6ffcc;background:linear-gradient(160deg,#2f9cc4e6,#0e3a57e6)}
+#actions button.on{background:linear-gradient(160deg,#ffd76a,#ff8a2b);border-color:#fff;color:#2b1500;text-shadow:none;box-shadow:0 0 16px #ffb347aa,inset 0 1px 0 #fff9}
+#actions button.on::before{filter:none}
+#skills button{border-radius:18px;border:1.5px solid #ffd76a;background:linear-gradient(160deg,#ff8a2b,#8f1f3d);box-shadow:0 4px 12px #0008,inset 0 1px 0 #ffffff66,inset 0 -10px 14px #0005;text-shadow:0 1px 2px #000c;letter-spacing:.03em}
+#skills button:active{transform:scale(.92)}
+#top{gap:6px}
+#top button{border:1.5px solid #ffffff4d;border-radius:14px;background:linear-gradient(180deg,#3b3263d9,#15112ae0);box-shadow:0 3px 10px #0006,inset 0 1px 0 #ffffff33;letter-spacing:.06em;font-weight:800}
+#top #btn-menu{background:linear-gradient(180deg,#9a5cf0,#4f2391);border-color:#ffd76a}
+#top #btn-lock.on{background:linear-gradient(180deg,#ffe58a,#ffb82e);color:#2a1656;border-color:#fff}
+#hp{height:20px;border-radius:10px;border:1.5px solid #ffffff66;background:#0d0a1acc;box-shadow:0 2px 8px #0008}
+#hp i{border-radius:10px;background:linear-gradient(180deg,#ffffff55,#ffffff00 55%),linear-gradient(90deg,#d9324f,#ff9a5c);transition:width .25s ease-out}
+#hp span{line-height:17px;font-size:11.5px}
+#money{display:inline-block;padding:3px 9px;border-radius:10px;background:#140f26b8;border:1px solid #ffd76a66;font-size:11px}
+#mastery{top:calc(env(safe-area-inset-top) + 62px)}
+#mastery div{height:7px;border-radius:4px;border:1px solid #ffffff33;background:#0d0a1acc}
+#mastery i{border-radius:4px;background:linear-gradient(90deg,#ff5a4f,#ffc04a);transition:width .25s ease-out}
+#mission{right:auto;max-width:calc(100% - 24px);top:calc(env(safe-area-inset-top) + 96px);padding:5px 10px;border-radius:10px;background:#140f26b8;border-left:3px solid #ffd76a}
+#joybase{border:1.5px solid #ffffff59;background:radial-gradient(circle,#ffffff05 35%,#1a143266 70%,#0d0a1a99);box-shadow:0 4px 16px #0005,inset 0 0 18px #9a7bff33}
+#joyknob{background:radial-gradient(circle at 35% 30%,#fff,#cfc6ee 55%,#9d90c9);box-shadow:0 4px 12px #0008}
+#btn-talk{background:linear-gradient(180deg,#ffe58a,#ffb82e);border:1.5px solid #fff;box-shadow:0 5px 16px #0007;letter-spacing:.08em}
+#toast{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:9px 16px;border-radius:16px;font-size:16px;background:#140f26d0;border:1px solid #ffd76a80;box-shadow:0 6px 18px #0007}
+#menu{background:radial-gradient(120% 60% at 50% 0,#6b35b855,transparent 70%),linear-gradient(165deg,#221548f5,#2c1440f5 55%,#100b22fa)}
+#menu h2{transform:none;font-size:27px;letter-spacing:.02em;text-shadow:0 3px 12px #000a}
+.wallet{align-self:flex-start;padding:6px 12px;border-radius:12px;background:#0006;border:1px solid #ffd76a66;font-size:13px}
+#menu button,#reveal button{border:1px solid #ffffff38;border-radius:14px;background:linear-gradient(180deg,#ffffff24,#ffffff0d);box-shadow:0 4px 12px #0005,inset 0 1px 0 #ffffff26;letter-spacing:.03em}
+#menu button:active,#reveal button:active,#defeat button:active,#creator button:active{transform:scale(.97)}
+#menu button.primary,#reveal button.primary,#defeat button{background:linear-gradient(180deg,#ffe58a,#ffb82e);border-color:#fff3c0;border-radius:14px;color:#2a1656;box-shadow:0 5px 16px #ffb82e55,inset 0 1px 0 #ffffffaa}
+#menu button.ghost{background:none;box-shadow:none}
+.stats div,.card{border-radius:14px;background:#0d0a1a99;box-shadow:0 4px 12px #0004}
+.odds{border-radius:14px;background:#0d0a1a99}
+.reel{border-radius:16px}
+.xp{height:9px;border-radius:5px}.xp i{border-radius:5px;background:linear-gradient(90deg,#54d6ff,#7dfff0)}
+#creator{background:linear-gradient(180deg,#2a2052f2,#140f2af7);box-shadow:0 -8px 24px #0007}
+#creator button{border:1px solid #ffffff33;border-radius:14px}
+#creator #btn-done{background:linear-gradient(180deg,#ffc15a,#ff8a2b)}
+#btn-play{background:linear-gradient(180deg,#ffe58a,#ffb82e);color:#2a1656;box-shadow:0 8px 26px #ffb82e66,inset 0 2px 0 #ffffffaa}
+#start .tag{padding:4px 12px;border-radius:12px;background:#0005;font-size:12px}
+#start .help{padding:10px 16px;border-radius:14px;background:#140f2680}
 </style>
 </head>
 <body>
@@ -191,9 +245,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 2.8: árvores e água</p>
+  <p class="tag">Versão 2.9: interface nova</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
-  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: ao sul da praça</p>
+  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
