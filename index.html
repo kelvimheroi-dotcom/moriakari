@@ -245,7 +245,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.0: céu, luz e sombras</p>
+  <p class="tag">Versão 3.1: efeitos das habilidades</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
@@ -592,7 +592,7 @@ G.softCloth = function (mesh, len) {
 };
 </script>
 <script>
-/* Efeitos visuais: partículas (com reaproveitamento), arcos de golpe e poças. */
+/* Efeitos visuais: partículas e riscos (com reaproveitamento), arcos de golpe, ondas, colunas, círculos no chão e tremor. */
 window.G = window.G || {};
 /* curva de um golpe (k de 0 a 1): recua para preparar, dispara e volta suave */
 G.swingCurve = function (k) {
@@ -602,24 +602,56 @@ G.swingCurve = function (k) {
   const q = (k - 0.55) / 0.45; return 1 - q * q * (3 - 2 * q);
 };
 G.VFX = (function () {
-  let scene = null, tex = null;
-  const pool = [], live = [], arcs = [];
-  const MAX = () => (G.gfx.high ? 160 : 60);
-  function texture() {
-    if (tex) return tex;
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    return (tex = new THREE.CanvasTexture(c));
+  let scene = null;
+  const pool = [], live = [], arcs = [], streaks = [], streakPool = [], flats = [];
+  const MAX = () => (G.gfx.high ? 220 : 70);
+  const cache = {};
+  function draw(key, size, paint) {
+    if (cache[key]) return cache[key];
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    paint(c.getContext('2d'), size);
+    return (cache[key] = new THREE.CanvasTexture(c));
   }
-  /* uma partícula. o: {color,size,vx,vy,vz,gravity,life,solid,grow} */
+  const radial = (x, cx, cy, r, stops) => {
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach((q) => g.addColorStop(q[0], 'rgba(255,255,255,' + q[1] + ')'));
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.2832); x.fill();
+  };
+  const TEX = {
+    glow: () => draw('glow', 64, (x) => radial(x, 32, 32, 32, [[0, 1], [0.4, 0.75], [1, 0]])),
+    /* estrela de quatro pontas: clarão de impacto e faíscas */
+    spark: () => draw('spark', 128, (x) => {
+      radial(x, 64, 64, 30, [[0, 1], [0.5, 0.5], [1, 0]]);
+      [[62, 5], [5, 62]].forEach(([rx, ry]) => { x.save(); x.translate(64, 64); x.scale(rx / 62, ry / 62); radial(x, 0, 0, 62, [[0, 1], [0.35, 0.7], [1, 0]]); x.restore(); });
+    }),
+    smoke: () => draw('smoke', 64, (x) => { [[32, 34, 22], [22, 26, 15], [43, 27, 14], [40, 43, 15], [21, 42, 13]].forEach((q) => radial(x, q[0], q[1], q[2], [[0, 0.55], [0.6, 0.35], [1, 0]])); }),
+    ring: () => draw('ring', 128, (x) => radial(x, 64, 64, 64, [[0, 0], [0.55, 0], [0.82, 0.35], [0.92, 1], [1, 0]])),
+    /* arco do golpe: forte na frente e sumindo na cauda */
+    column: () => draw('column', 64, (x) => {
+      const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+      x.fillStyle = g; for (let i = 0; i < 8; i++) { x.globalAlpha = i % 2 ? 0.35 : 0.9; x.fillRect(i * 8, 0, 6, 64); }
+    }),
+    /* círculo de invocação; as pontas da estrela mudam de stand para stand */
+    sigil: (n) => draw('sigil' + n, 256, (x) => {
+      x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.translate(128, 128);
+      const circle = (r, w) => { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 6.2832); x.stroke(); };
+      circle(122, 6); circle(108, 2); circle(70, 3); circle(28, 2);
+      const step = n > 4 ? 2 : 1;
+      x.lineWidth = 3; x.beginPath();
+      for (let i = 0; i <= n * step; i++) { const a = i * step * 6.2832 / n - 1.5708 + (i > n && n % step === 0 ? 6.2832 / n : 0); x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 104, Math.sin(a) * 104); }
+      x.stroke();
+      for (let i = 0; i < n * 3; i++) { x.save(); x.rotate(i * 6.2832 / (n * 3)); x.fillRect(-2, -119, 4, i % 3 ? 7 : 11); x.restore(); }
+      for (let i = 0; i < n; i++) { const a = i * 6.2832 / n - 1.5708; x.beginPath(); x.arc(Math.cos(a) * 88, Math.sin(a) * 88, 8, 0, 6.2832); x.fill(); }
+    })
+  };
+  const additive = (map, color, extra) => new THREE.MeshBasicMaterial(Object.assign({ map, color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, extra));
+  /* uma partícula. o: {color,size,vx,vy,vz,gravity,life,solid,grow,tex,spin} */
   function spawn(x, y, z, o) {
     if (!scene || live.length >= MAX()) return;
     let p = pool.pop();
-    if (!p) p = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(), transparent: true, depthWrite: false }));
+    if (!p) p = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow(), transparent: true, depthWrite: false }));
     p.material.blending = o.solid ? THREE.NormalBlending : THREE.AdditiveBlending;
     p.material.color.set(o.color); p.material.opacity = 1;
+    p.material.map = TEX[o.tex || (o.solid ? 'smoke' : 'glow')](); p.material.rotation = o.tex === 'spark' ? 0 : Math.random() * 6.283;
     p.position.set(x, y, z); p.scale.set(o.size, o.size, 1); scene.add(p);
     live.push({ p, o, t: 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0 });
   }
@@ -631,11 +663,75 @@ G.VFX = (function () {
       spawn(x, y, z, Object.assign({ color, size: size * (0.6 + Math.random() * 0.8), vx: Math.cos(a) * r * s, vy: u * s * 0.7 + speed * 0.25, vz: Math.sin(a) * r * s, gravity: 7, life: 0.35 + Math.random() * 0.25 }, extra));
     }
   }
+  /* riscos de faísca que voam alinhados com a direção */
+  const needle = () => cache.needle || (cache.needle = new THREE.OctahedronGeometry(1, 0));
+  const UP = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  function sparks(x, y, z, color, n, speed) {
+    if (!scene) return;
+    n = G.gfx.high ? n : Math.ceil(n / 2);
+    for (let i = 0; i < n && streaks.length < (G.gfx.high ? 60 : 24); i++) {
+      let m = streakPool.pop();
+      if (!m) m = new THREE.Mesh(needle(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.material.color.set(color); m.position.set(x, y, z); scene.add(m);
+      const a = Math.random() * 6.283, u = Math.random() * 1.6 - 0.6, r = Math.sqrt(Math.max(0, 1 - u * u)), s = speed * (0.6 + Math.random() * 0.8);
+      streaks.push({ m, t: 0, len: 0.2 + Math.random() * 0.18, vx: Math.cos(a) * r * s, vy: u * s, vz: Math.sin(a) * r * s });
+    }
+  }
+  /* peça deitada ou em pé que cresce, gira e some. o: {size,from,life,spin,alpha,rise} */
+  const plane = () => cache.plane || (cache.plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
+  function flat(x, y, z, map, color, o) {
+    if (!scene || flats.length >= (G.gfx.high ? 40 : 14)) return null;
+    const m = new THREE.Mesh(plane(), additive(map, color, o.dark ? { blending: THREE.NormalBlending } : null));
+    m.position.set(x, y, z); m.scale.setScalar(Math.max(0.01, o.size * (o.from === undefined ? 1 : o.from))); m.renderOrder = 1; scene.add(m);
+    const f = { m, t: 0, o }; flats.push(f); return f;
+  }
+  const glow = (x, y, z, color, size, life) => flat(x, y, z, TEX.glow(), color, { size: size / 2, life: life || 0.35, alpha: 0.6 });
+  function sigil(x, y, z, color, size, life, n) {
+    flat(x, y, z, TEX.sigil(n || 6), color, { size: size / 2, from: 0.35, life: life || 0.9, spin: 2.6, hold: 0.6 });
+  }
+  const scorch = (x, y, z, size) => flat(x, y, z, TEX.glow(), '#1a0d12', { size, life: 1.6, alpha: 0.55, dark: true, hold: 0.4 });
+  function flash(x, y, z, color, size) {
+    spawn(x, y, z, { color, size, life: 0.16, grow: 0.7, tex: 'spark' });
+    spawn(x, y, z, { color: '#ffffff', size: size * 0.55, life: 0.1, grow: 0.5, tex: 'spark' });
+  }
+  const tube = () => cache.tube || (cache.tube = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0));
+  function column(x, y, z, color, radius, height, life) {
+    if (!scene || flats.length >= (G.gfx.high ? 40 : 14)) return;
+    const m = new THREE.Mesh(tube(), additive(TEX.column(), color));
+    m.position.set(x, y, z); m.scale.set(radius, height, radius); scene.add(m);
+    flats.push({ m, t: 0, o: { life: life || 0.45, spin: 5, column: radius, height } });
+  }
+  const shake = (amp) => { G.shakeAmp = Math.min(0.35, Math.max(G.shakeAmp || 0, amp)); };
+  function updateExtras(dt) {
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const q = streaks[i]; q.t += dt; const k = q.t / q.len;
+      if (k >= 1) { scene.remove(q.m); streakPool.push(q.m); streaks.splice(i, 1); continue; }
+      q.vy -= 12 * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+      dir.set(q.vx, q.vy, q.vz); const v = dir.length() || 1; q.m.quaternion.setFromUnitVectors(UP, dir.multiplyScalar(1 / v));
+      q.m.scale.set(0.035 * (1 - k), Math.min(0.55, v * 0.045), 0.035 * (1 - k)); q.m.material.opacity = 1 - k * k;
+    }
+    for (let i = flats.length - 1; i >= 0; i--) {
+      const f = flats[i], o = f.o; f.t += dt; const k = f.t / o.life;
+      if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flats.splice(i, 1); continue; }
+      const ease = 1 - (1 - k) * (1 - k) * (1 - k), hold = o.hold || 0;
+      f.m.material.opacity = (k < hold ? 1 : 1 - (k - hold) / (1 - hold)) * (o.alpha || 0.9);
+      if (o.spin) f.m.rotation.y += o.spin * dt;
+      if (o.column) { const r = o.column * (1 - k * 0.7); f.m.scale.set(r, o.height * (0.4 + ease * 0.6), r); }
+      else if (o.from !== undefined) f.m.scale.setScalar(o.size * (o.from + (1 - o.from) * Math.min(1, ease * 1.4)));
+    }
+  }
   const impact = (p, color) => { spawn(p.x, p.y + 1, p.z, { color: '#ffffff', size: 1.3, life: 0.12, grow: 1.5 }); burst(p.x, p.y + 1, p.z, color || '#ffd27a', 9, 5, 0.22); };
-  const dust = (x, y, z, n) => burst(x, y + 0.1, z, '#d9c2a8', n || 6, 2, 0.45, { gravity: -0.5, solid: true, grow: 1.4 });
+  const dust = (x, y, z, n) => {
+    burst(x, y + 0.1, z, '#d9c2a8', n || 6, 2, 0.45, { gravity: -0.5, solid: true, grow: 1.4 });
+    if (n >= 20) { shock(x, y + 0.14, z, '#ffd9a8', 4, 0.4); scorch(x, y + 0.05, z, 2.2); sparks(x, y + 0.3, z, '#ffd9a8', 10, 9); shake(0.18); }
+  };
   const fire = (x, y, z, n, spread) => {
     for (let i = 0; i < (G.gfx.high ? n : Math.ceil(n / 2)); i++) spawn(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, z + (Math.random() - 0.5) * spread,
       { color: ['#ff3b12', '#ff7a14', '#ffc53a'][(Math.random() * 3) | 0], size: 0.3 + Math.random() * 0.45, vy: 1.4 + Math.random(), life: 0.3 + Math.random() * 0.25 });
+    if (n >= 6) { // brasas e um pouco de fumaça
+      spawn(x, y, z, { color: '#ffe08a', size: 0.12, vx: (Math.random() - 0.5) * 2.5, vy: 2.5 + Math.random() * 2, vz: (Math.random() - 0.5) * 2.5, life: 0.6 });
+      if (G.gfx.high) spawn(x, y + 0.4, z, { color: '#4a3038', size: 0.55, vy: 1.1, life: 0.6, solid: true, grow: 1.2 });
+    }
   };
   const acid = (x, y, z, n, spread) => {
     for (let i = 0; i < (G.gfx.high ? n : Math.ceil(n / 2)); i++) spawn(x + (Math.random() - 0.5) * spread, y + Math.random() * spread * 0.4, z + (Math.random() - 0.5) * spread,
@@ -647,7 +743,9 @@ G.VFX = (function () {
     const m = new THREE.Mesh(new THREE.RingGeometry(size * 0.62, size, 24, 1, -1.2, 2.4), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.add(m);
     m.rotation.set(-Math.PI / 2, (tilt || 0), -Math.PI / 2);
-    scene.add(g); arcs.push({ g, m, t: 0, dir: dir || 1 });
+    const core = new THREE.Mesh(new THREE.RingGeometry(size * 0.9, size * 0.97, 24, 1, -0.9, 1.9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.add(core);
+    scene.add(g); arcs.push({ g, m, core, t: 0, dir: dir || 1 });
   }
   function update(dt) {
     for (let i = live.length - 1; i >= 0; i--) {
@@ -658,12 +756,13 @@ G.VFX = (function () {
       q.p.position.x += q.vx * dt; q.p.position.y += q.vy * dt; q.p.position.z += q.vz * dt;
       const s = q.o.size * (q.o.grow ? 1 + k * q.o.grow : 1 - k * 0.6);
       q.p.scale.set(s, s, 1); q.p.material.opacity = (1 - k) * (q.o.solid ? 0.6 : 1);
+      if (q.o.spin) q.p.material.rotation += q.o.spin * dt;
     }
     for (let i = arcs.length - 1; i >= 0; i--) {
       const a = arcs[i]; a.t += dt;
       const k = a.t / 0.22;
-      if (k >= 1) { scene.remove(a.g); a.m.geometry.dispose(); a.m.material.dispose(); arcs.splice(i, 1); continue; }
-      a.m.rotation.z = -Math.PI / 2 + a.dir * (k - 0.5) * 1.8; a.m.material.opacity = 1 - k * k;
+      if (k >= 1) { scene.remove(a.g); a.m.geometry.dispose(); a.m.material.dispose(); a.core.geometry.dispose(); a.core.material.dispose(); arcs.splice(i, 1); continue; }
+      a.m.rotation.z = -Math.PI / 2 + a.dir * (k - 0.5) * 1.8; a.m.material.opacity = (1 - k * k) * 0.8; a.core.material.opacity = 1 - k;
       a.g.scale.setScalar(0.8 + k * 0.35);
     }
   }
@@ -671,9 +770,9 @@ G.VFX = (function () {
   const waves = [];
   function shock(x, y, z, color, size, life) {
     if (!scene) return;
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 28), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.scale.setScalar(0.2); scene.add(m);
-    waves.push({ m, t: 0, len: life || 0.32, size });
+    const m = new THREE.Mesh(plane(), additive(TEX.ring(), color));
+    m.position.set(x, y, z); m.scale.setScalar(0.2); scene.add(m);
+    waves.push({ m, t: 0, len: life || 0.32, size, shared: true });
   }
   function bolt(x, y, z, color, h) {
     if (!scene) return;
@@ -683,8 +782,11 @@ G.VFX = (function () {
       const nx = x + (Math.random() - 0.5) * 0.7, nz = z + (Math.random() - 0.5) * 0.7;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, h / n + 0.15, 0.07), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       m.position.set((px + nx) / 2, y + (h / n) * (i + 0.5), (pz + nz) / 2); m.rotation.z = (Math.random() - 0.5) * 0.9; scene.add(m);
-      waves.push({ m, t: 0, len: 0.16, size: 0 }); px = nx; pz = nz;
+      const halo = new THREE.Mesh(m.geometry.clone().scale(3.4, 1, 3.4), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.position.copy(m.position); halo.rotation.copy(m.rotation); scene.add(halo);
+      waves.push({ m, t: 0, len: 0.16, size: 0 }, { m: halo, t: 0, len: 0.14, size: 0, alpha: 0.22 }); px = nx; pz = nz;
     }
+    glow(x, y + 0.08, z, color, 2.6, 0.22);
   }
   /* identidade visual de cada stand */
   const LOOK = { base: ['#fff1c4', '#ffd27a'], comum: ['#ff7a14', '#ffd34d'], raro: ['#8dff2a', '#d8ff3a'], epico: ['#b66bff', '#8fe6ff'], lendario: ['#ffd23e', '#ffffff'], mitico: ['#4f86ff', '#ffd23a'], death: ['#9b3cff', '#d7a8ff'], cromatico: ['#7dfff0', '#ff7ad0'] };
@@ -705,8 +807,10 @@ G.VFX = (function () {
   }
   function hitFx(p, id, tier) {
     const c = look(id), big = tier !== 'light', y = p.y + 1.1;
-    spawn(p.x, y, p.z, { color: '#ffffff', size: big ? 1.9 : 1.1, life: 0.11, grow: 1.4 });
+    flash(p.x, y, p.z, c[1], big ? 2.6 : 1.3);
+    sparks(p.x, y, p.z, c[0], big ? 12 : 5, big ? 11 : 7);
     flair(p.x, y, p.z, id, big);
+    if (big) { glow(p.x, p.y + 0.08, p.z, c[0], tier === 'launch' ? 4.5 : 3, 0.3); shake(tier === 'launch' ? 0.2 : 0.08); }
     if (big) shock(p.x, p.y + 0.15, p.z, c[0], tier === 'launch' ? 2.8 : 1.9);
     if (tier === 'launch') dust(p.x, p.y, p.z, 14);
   }
@@ -725,17 +829,30 @@ G.VFX = (function () {
       spawn(x + Math.cos(a) * 0.75, y + (leaving ? 1.8 - i * 0.07 : i * 0.08), z + Math.sin(a) * 0.75, { color: id === 'cromatico' ? PRISM[i % 4] : c[i % 2], size: 0.3, vy: leaving ? 2.4 : 0.9, life: 0.35 + i * 0.012 });
     }
     shock(x, y + 0.12, z, c[0], leaving ? 1.4 : 2.6, 0.45);
+    if (!leaving) { sigil(x, y + 0.06, z, c[0], 3.4, 1.1, points(id)); column(x, y, z, c[0], 0.9, 3.6, 0.6); glow(x, y + 0.07, z, c[0], 5, 0.6); }
     if (!leaving) flair(x, y + 1.3, z, id, true);
+  }
+  const POINTS = { comum: 3, raro: 5, epico: 6, lendario: 8, mitico: 4, death: 12, cromatico: 7 };
+  const points = (id) => POINTS[id] || 6;
+  /* quando uma habilidade sai: círculo no chão, coluna de energia e clarão na cor do stand */
+  function castFx(p, id, i) {
+    const c = look(id), big = i === 3;
+    sigil(p.x, p.y + 0.06, p.z, c[0], big ? 4.6 : 2.8, big ? 1.2 : 0.8, points(id));
+    glow(p.x, p.y + 0.07, p.z, c[0], big ? 6.5 : 4, 0.5);
+    column(p.x, p.y, p.z, c[0], big ? 1.4 : 0.8, big ? 5 : 2.6, big ? 0.65 : 0.4);
+    flash(p.x, p.y + 1.35, p.z, c[1], big ? 3.4 : 2);
+    sparks(p.x, p.y + 0.6, p.z, c[1], big ? 16 : 7, big ? 10 : 7);
+    if (big) { shock(p.x, p.y + 0.16, p.z, c[1], 5, 0.55); shake(0.24); }
   }
   function updateWaves(dt) {
     for (let i = waves.length - 1; i >= 0; i--) {
       const w = waves[i]; w.t += dt; const k = w.t / w.len;
-      if (k >= 1) { scene.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); waves.splice(i, 1); continue; }
+      if (k >= 1) { scene.remove(w.m); if (!w.shared) w.m.geometry.dispose(); w.m.material.dispose(); waves.splice(i, 1); continue; }
       if (w.size) w.m.scale.setScalar(0.2 + k * w.size);
-      w.m.material.opacity = (1 - k) * 0.85;
+      w.m.material.opacity = (1 - k) * (w.alpha || 0.9);
     }
   }
-  return { init(s) { scene = s; }, spawn, burst, impact, dust, fire, acid, slash, shock, bolt, look, flair, hitFx, charge, summonFx, update(dt) { update(dt); updateWaves(dt); } };
+  return { init(s) { scene = s; }, spawn, burst, impact, dust, fire, acid, slash, shock, bolt, look, flair, hitFx, charge, summonFx, castFx, sparks, flash, glow, sigil, column, scorch, shake, update(dt) { update(dt); updateWaves(dt); updateExtras(dt); } };
 })();
 </script>
 <script>
@@ -3928,6 +4045,10 @@ G.FollowCamera = function (camera, player) {
       shoulder += ((input.lock && dist > 2.5 ? 0.75 : 0) - shoulder) * Math.min(1, dt * 10);
       camera.position.set(focus.x + hx * dist + sx * shoulder, focus.y + 1.6 + Math.sin(pitch) * dist + lift, focus.z + hz * dist + sz * shoulder);
       camera.lookAt(focus.x + sx * shoulder, focus.y + (portrait ? 1.5 : 1.35), focus.z + sz * shoulder);
+      if (G.shakeAmp > 0.004) { // tremor curto dos golpes fortes
+        camera.position.x += (Math.random() - 0.5) * G.shakeAmp; camera.position.y += (Math.random() - 0.5) * G.shakeAmp;
+        G.shakeAmp *= Math.exp(-11 * dt);
+      } else G.shakeAmp = 0;
     }
   };
 };
@@ -4092,7 +4213,7 @@ G.Combat = function (scene, player, ui) {
       p.x += b.vx * dt; p.z += b.vz * dt; b.life -= dt;
       flame(p.x, p.y, p.z, 0.3); G.VFX.fire(p.x, p.y, p.z, 3, 0.3);
       const hit = near(40).find((e) => Math.hypot(e.g.position.x - p.x, e.g.position.z - p.z) < 0.7);
-      if (hit) { damageEnemy(hit, S.stats().str * 1.8, 0.6, player.root.position); ring(p.x, p.z, '#ff7a1f', 2.2); G.VFX.burst(p.x, p.y, p.z, '#ff7a14', 24, 7, 0.45); G.sfx('fire'); }
+      if (hit) { damageEnemy(hit, S.stats().str * 1.8, 0.6, player.root.position); ring(p.x, p.z, '#ff7a1f', 2.2); G.VFX.burst(p.x, p.y, p.z, '#ff7a14', 24, 7, 0.45); G.VFX.flash(p.x, p.y, p.z, '#ffb03a', 3); G.VFX.sparks(p.x, p.y, p.z, '#ffd34d', 14, 12); G.VFX.scorch(p.x, G.World.groundY(p.x, p.z) + 0.05, p.z, 1.6); G.VFX.shake(0.12); G.sfx('fire'); }
       if (hit || b.life <= 0) { scene.remove(b.m); b.m.material.dispose(); shots.splice(i, 1); }
     }
     const held = grab ? grab.e : barrage > 0 ? enemies.find((e) => e.held > 0) : null;
@@ -4144,8 +4265,7 @@ G.Combat = function (scene, player, ui) {
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.25, z); scene.add(m); effects.push({ m, t: 0, len: 0.5, size });
   }
   function pillar(x, z, color) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.5, 9, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-    m.position.set(x, 4.5, z); scene.add(m); effects.push({ m, t: 0, len: 0.45, size: 0 });
+    G.VFX.column(x, 0, z, color, 0.55, 9, 0.5); G.VFX.glow(x, G.World.groundY(x, z) + 0.08, z, color, 3.5, 0.45);
   }
 
   /* investida, pancada, cauda e rugido; devolve true enquanto o golpe está em curso */
@@ -4359,10 +4479,10 @@ G.Combat = function (scene, player, ui) {
     ui.toast(sp.special + '!');
     const id = spiritId;
     const area = (range, mult, knock, fx) => { ring(p.x, p.z, sp.color, range); near(range).forEach((e) => { if (fx) fx(e); damageEnemy(e, str * mult, knock, p); }); };
-    G.VFX.charge(p.x, p.y + 1.3, p.z, id); G.voice('charge', id); G.voice('skill', id, 2);
+    G.VFX.charge(p.x, p.y + 1.3, p.z, id); G.VFX.castFx(p, id, 3); G.voice('charge', id); G.voice('skill', id, 2);
     if (id === 'cromatico') hp = maxHp();
     later(0.25, () => {
-      G.VFX.flair(p.x, p.y + 1.4, p.z, id, true);
+      G.VFX.flair(p.x, p.y + 1.4, p.z, id, true); G.VFX.scorch(p.x, p.y + 0.05, p.z, 4); G.VFX.shake(0.3);
       if (id === 'lendario') {
         area(11, 3.5, 1, (e) => { G.VFX.bolt(e.g.position.x, 0, e.g.position.z, '#ffffff', 8); G.VFX.bolt(e.g.position.x, 0, e.g.position.z, sp.color, 8); });
         for (let i = 0; i < 6; i++) G.VFX.bolt(p.x + Math.cos(i * 1.05) * 3.5, 0, p.z + Math.sin(i * 1.05) * 3.5, sp.color, 6);
@@ -4381,7 +4501,7 @@ G.Combat = function (scene, player, ui) {
     if (kit) kit.skill(i); else useSkill(i);
     if (before <= 0 && (kit ? kit.bar[i].cd : skillCd[i]) > 0) { // só quando a habilidade saiu de fato
       const p = player.root.position;
-      G.VFX.charge(p.x, p.y + 1.2, p.z, spiritId); G.voice('charge', spiritId); G.voice('skill', spiritId, i);
+      G.VFX.charge(p.x, p.y + 1.2, p.z, spiritId); G.VFX.castFx(p, spiritId, i); G.voice('charge', spiritId); G.voice('skill', spiritId, i);
     }
   }
   return {
