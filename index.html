@@ -197,6 +197,24 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #btn-play{background:linear-gradient(180deg,#ffe58a,#ffb82e);color:#2a1656;box-shadow:0 8px 26px #ffb82e66,inset 0 2px 0 #ffffffaa}
 #start .tag{padding:4px 12px;border-radius:12px;background:#0005;font-size:12px}
 #start .help{padding:10px 16px;border-radius:14px;background:#140f2680}
+
+/* Barra de itens, chances da flecha na mão e cor da raridade (3.2) */
+#hotbar{position:absolute;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 244px);display:flex;gap:8px;pointer-events:auto}
+#hotbar button{position:relative;width:54px;height:54px;padding:0;border-radius:14px;border:1.5px solid #ffffff66;background:linear-gradient(160deg,#4a3f78e6,#171229f2);box-shadow:0 4px 12px #0007;color:#fff;touch-action:none}
+#hotbar button::before{content:"";position:absolute;left:11px;top:11px;width:30px;height:30px;background:#f0d9b0;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+#hotbar button{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M22 2l-2 8-2.5-2.5-9 9 .2 3.3-2.2 2.2-1-3.5-3.5-1 2.2-2.2 3.3.2 9-9L14 4z'/%3E%3C/svg%3E")}
+#hotbar #slot-dourada::before{background:#ffd23e;filter:drop-shadow(0 0 4px #ffb000)}
+#hotbar button b{position:absolute;right:3px;bottom:1px;font:800 12px -apple-system,system-ui,sans-serif;text-shadow:0 1px 2px #000}
+#hotbar button.none{opacity:.5}
+#hotbar button.on{border:2.5px solid #ffd23e;box-shadow:0 0 14px #ffd23ecc;transform:translateY(-3px)}
+#odds-corner{position:absolute;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 58px);width:176px;padding:7px 9px;border-radius:12px;background:#140f26d9;border:1px solid #ffffff33;font-size:11px;font-weight:700;pointer-events:none}
+#odds-corner .head{display:block;color:#fff;font-size:12px;margin-bottom:3px}
+#odds-corner div{display:flex;justify-content:space-between;gap:6px;line-height:1.45}
+#odds-corner small{display:block;margin-top:4px;color:#ffd23e;font-size:10px}
+#arrow-label{position:fixed;left:0;right:0;top:17%;text-align:center;font:italic 900 34px -apple-system,system-ui,sans-serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;pointer-events:none}
+#arrow-label.last{font-size:46px}
+@media (orientation:landscape){#hotbar{left:50%;margin-left:-58px;bottom:calc(env(safe-area-inset-bottom) + 14px)}}
+@media (orientation:landscape){#odds-corner{right:auto;left:calc(env(safe-area-inset-left) + 190px);top:calc(env(safe-area-inset-top) + 8px);width:310px}#odds-corner:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#odds-corner .head,#odds-corner small{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -220,9 +238,12 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
   <div id="mastery" hidden><span id="mastery-text"></span><div><i id="mastery-fill"></i></div><div id="shards" hidden><i id="shard-fill"></i></div></div>
   <div id="mission" hidden></div>
   <button id="btn-talk" type="button" hidden>FALAR</button>
+  <div id="hotbar"><button id="slot-flecha" type="button" aria-label="Flecha"><b>0</b></button><button id="slot-dourada" type="button" aria-label="Flecha Dourada"><b>0</b></button></div>
+  <div id="odds-corner" hidden></div>
   <div id="toast" hidden></div>
 </div>
 <div id="floats"></div>
+<div id="arrow-label" hidden></div>
 <div id="evo" hidden></div>
 <div id="hurt"></div>
 <div id="fade" hidden></div>
@@ -245,9 +266,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.1: efeitos das habilidades</p>
+  <p class="tag">Versão 3.2: loja, flechas e barra de itens</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
-  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: na Mata Selvagem, à direita</p>
+  <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Flechas: na loja da rua, em frente ao nascimento<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -378,12 +399,17 @@ G.Store = (function () {
     return STANDS.map((s) => ({ id: s.id, chance: RARITY.find((r) => r.id === s.rarity).chance / STANDS.filter((x) => x.rarity === s.rarity).length, mut: null }));
   };
   const SPIN = 2500, LUCKY_SPIN = 3100, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false } };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 } };
+  const ITEMS = { flecha: { name: 'Flecha', price: SPIN, lucky: false }, dourada: { name: 'Flecha Dourada', price: LUCKY_SPIN, lucky: true } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) Object.keys(data).forEach((k) => { if (s[k] !== undefined) data[k] = s[k]; });
   } catch (_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
+
+  data.items = Object.assign({ flecha: 0, dourada: 0 }, data.items);
+  // quem ainda tinha o giro grátis ganha uma Flecha no lugar
+  if (data.freeSpirit) { data.freeSpirit = false; data.items.flecha++; save(); }
 
   const need = () => 50 + data.level * 10;
 
@@ -433,23 +459,26 @@ G.Store = (function () {
 
   return {
     data, save, mutated: () => data.slots[data.active] === 'mitico' && !!data.mut[data.active],
-    evoKill, canEvolve, evolve, equipAct, evoTarget, actMastery, need, mastery, masteryNeed, addMastery, pick, random, RARITY, STANDS, rarityOf, odds, CLANS, SPIN, LUCKY_SPIN, CLAN_SPIN, clan,
-    spinCost: () => (data.freeSpirit ? 0 : SPIN),
+    evoKill, canEvolve, evolve, equipAct, evoTarget, actMastery, need, mastery, masteryNeed, addMastery, pick, random, RARITY, STANDS, rarityOf, odds, CLANS, SPIN, LUCKY_SPIN, CLAN_SPIN, clan, ITEMS,
     clanCost: () => (data.freeClan ? 0 : CLAN_SPIN),
+    buy(kind) {
+      const it = ITEMS[kind];
+      if (!it || data.coins < it.price) return false;
+      data.coins -= it.price; data.items[kind]++; save(); return true;
+    },
     /* o resultado é decidido e salvo ANTES de qualquer animação */
-    spinSpirit(lucky) {
-      const cost = lucky ? LUCKY_SPIN : data.freeSpirit ? 0 : SPIN;
-      if (data.pending || data.coins < cost) return null;
-      const got = pick(odds(lucky), random()), id = got.id;
-      const before = data.coins;
-      data.coins -= cost; if (!lucky) data.freeSpirit = false;
+    useArrow(kind) {
+      const it = ITEMS[kind];
+      if (!it || data.pending || !(data.items[kind] > 0)) return null;
+      const got = pick(odds(it.lucky), random()), id = got.id;
+      data.items[kind]--;
       const mut = got.mut === null ? id === 'mitico' && random() < MUT : got.mut; // Mutação Abissal
-      data.history = [{ id, mut, lucky: !!lucky }].concat(data.history).slice(0, 10);
+      data.history = [{ id, mut, lucky: it.lucky }].concat(data.history).slice(0, 10);
       const free = data.slots.indexOf(null);
       if (free >= 0) { data.slots[free] = id; data.mut[free] = mut; if (!data.slots[data.active]) data.active = free; }
       else { data.pending = id; data.pendingMut = mut; }
       save();
-      return { id, mut, lucky: !!lucky, before, after: data.coins, slot: free };
+      return { id, mut, lucky: it.lucky, kind, left: data.items[kind], slot: free };
     },
     /* presente do Dr. Kazuo: Salamyr Ato 1 */
     giveSalamyr() {
@@ -1594,7 +1623,7 @@ G.World = (function () {
   const inside = (x, z) => (z > 100 && (Math.abs(x - CAVE.x) > CAVE.w / 2 - 0.6 || Math.abs(z - CAVE.z) > CAVE.d / 2 - 0.6)) || boxes.some((b) => !b.low && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3);
   const groundY = (x, z) => (z <= 100 && Math.abs(x) > 4 && Math.abs(z) > 4 && z > -LIMIT ? 0.14 : 0);
 
-  return { build, update, get grassCount() { return grassCount; }, get flowerCount() { return flowerCount; }, collide, inside, groundY, portal, DOOR, CAVE, BASE };
+  return { build, update, get grassCount() { return grassCount; }, get flowerCount() { return flowerCount; }, collide, inside, groundY, solid, portal, DOOR, CAVE, BASE };
 })();
 </script>
 <script>
@@ -3803,6 +3832,8 @@ G.Player = function (scene) {
     armR: arms[1],
     cloth,
     override: null,
+    holding: false,
+    cast: null,
     spin: 0,
     spdMult: 1,
     locked: false,
@@ -3918,6 +3949,13 @@ G.Player = function (scene) {
         q.tx += punch.kind < 2 ? 0.15 * a : 0;
         if (punch.t >= punch.len) punch = null;
       }
+      if (this.holding && grounded && !punch && !this.guarding) Object.assign(q, { shR: -0.5 + q.shR * 0.15, elR: -1.15, shzR: 0.16 });
+      if (this.cast !== null) { // ergue a flecha e leva ao peito; depois abre os braços com a luz
+        const k = this.cast;
+        if (k < 0.55) Object.assign(q, { shR: -2.7, elR: -0.25, shzR: 0.15, tx: -0.12 });
+        else if (k < 1) Object.assign(q, { shR: -0.9, elR: -2.2, shzR: -0.35, tx: 0.18 });
+        else Object.assign(q, { shL: -0.35, shR: -0.35, shzL: -0.85, shzR: 0.85, elL: -0.35, elR: -0.35, tx: -0.22, y: 0.04 });
+      }
       if (hurt > 0) q.tx -= hurt * 1.4;
       if (this.stunT > 0) Object.assign(q, { tx: -0.35 * Math.min(1, this.stunT / this.stunMax) - 0.05, ty: Math.sin(t * 22) * 0.12, shL: 0.45, shR: 0.3, shzL: -0.45, shzR: 0.45, elL: -0.5, elR: -0.6, hipL: -0.2, hipR: 0.25, knL: 0.45, knR: 0.35, y: -0.08 });
       if (this.override && this.stunT <= 0) this.override(q);
@@ -3967,16 +4005,21 @@ G.Controls = function (onRecenter) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) =>
     zone.addEventListener(n, (e) => { if (e.pointerId === joyId) resetStick(); }));
 
+  let downAt = 0, moved = 0; // toque rápido, sem arrastar: usa o item da mão
   canvas.addEventListener('pointerdown', (e) => {
     if (lookId !== null) return;
-    lookId = e.pointerId; lx = e.clientX; ly = e.clientY; capture(canvas, e);
+    lookId = e.pointerId; lx = e.clientX; ly = e.clientY; downAt = performance.now(); moved = 0; capture(canvas, e);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookId) return;
+    moved += Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly);
     state.lookX += e.clientX - lx; state.lookY += e.clientY - ly; lx = e.clientX; ly = e.clientY;
   });
+
+  canvas.addEventListener('pointerup', (e) => { if (e.pointerId === lookId && moved < 14 && performance.now() - downAt < 350) state.tap = true; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) =>
     canvas.addEventListener(n, (e) => { if (e.pointerId === lookId) lookId = null; }));
+  ['flecha', 'dourada'].forEach((n) => $('slot-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push('hot:' + n); }));
 
   run.addEventListener('pointerdown', (e) => {
     e.preventDefault(); state.run = !state.run;
@@ -3992,7 +4035,7 @@ G.Controls = function (onRecenter) {
   const guard = $('btn-guard');
   guard.addEventListener('pointerdown', (e) => { e.preventDefault(); state.guard = true; G.sfx('guard'); guard.classList.add('on'); capture(guard, e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => guard.addEventListener(n, () => { state.guard = false; guard.classList.remove('on'); }));
-  state.release = () => { resetStick(); lookId = null; state.guard = false; guard.classList.remove('on'); state.actions.length = 0; };
+  state.release = () => { resetStick(); lookId = null; state.guard = false; guard.classList.remove('on'); state.actions.length = 0; state.tap = false; };
   $('btn-cam').addEventListener('pointerdown', (e) => { e.preventDefault(); onRecenter(); });
 
   // Safari: bloqueia zoom por pinça/toque duplo e solta tudo ao sair da aba
@@ -4119,6 +4162,119 @@ G.Creator = function (player, onDone) {
 };
 </script>
 <script>
+/* Loja de Flechas: banca, vendedor, a flecha na mão e a luz que mostra a raridade. */
+window.G = window.G || {};
+G.SHOP = { x: 6.1, z: -6 };
+
+/* flecha simples; a dourada é toda de ouro. A ponta fica para cima (+y). */
+G.arrowModel = function (golden) {
+  const g = new THREE.Group();
+  const M = (color, glow) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
+  const shaft = M(golden ? '#e8b83a' : '#6b4630', golden ? 0.35 : 0.1), head = M(golden ? '#ffe27a' : '#d9a93f', golden ? 0.7 : 0.35), tail = M(golden ? '#ff8a3d' : '#c8364f', 0.3);
+  const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.58, 6), shaft, 0);
+  add(new THREE.OctahedronGeometry(0.1, 0), head, 0.36).scale.set(0.7, 1.45, 0.28);
+  add(new THREE.CylinderGeometry(0.034, 0.034, 0.035, 8), head, 0.23);
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Group(); f.rotation.y = i * 2.094; g.add(f);
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.008), tail); v.position.set(0.04, -0.24, 0); v.rotation.z = -0.22; f.add(v);
+  }
+  return g;
+};
+
+G.Shop = function (scene) {
+  const P = G.SHOP, root = new THREE.Group(); root.position.set(P.x, 0.14, P.z); scene.add(root);
+  const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; root.add(o); return o; };
+  const wood = M('#8a5a3b'), dark = M('#4a3128'), red = M('#b8432f'), cream = M('#efe0c0');
+  box(0.7, 0.86, 2.3, wood, -0.35, 0.43, 0); box(0.9, 0.1, 2.5, dark, -0.4, 0.91, 0); box(0.04, 0.3, 2.0, red, -0.71, 0.5, 0);
+  [-1.2, 1.2].forEach((z) => { box(0.1, 2.5, 0.1, dark, -0.75, 1.25, z); box(0.1, 2.9, 0.1, dark, 0.95, 1.45, z); });
+  for (let i = 0; i < 7; i++) box(2.15, 0.07, 0.38, i % 2 ? cream : red, 0.1, 2.72, -1.14 + i * 0.38).rotation.z = 0.23;
+  /* as duas flechas em exposição */
+  const display = [false, true].map((gold, i) => { const a = G.arrowModel(gold); a.position.set(-0.45, 1.36, i ? 0.62 : -0.62); root.add(a); return a; });
+  const npc = G.makeHuman({ coat: '#5a3a6e', pants: '#2c2a38', extra: '#e8b83a', hat: 'vigia' });
+  npc.g.position.set(P.x + 0.5, 0.14, P.z); npc.g.rotation.y = -Math.PI / 2; scene.add(npc.g);
+  const sign = G.beasts.label('矢 LOJA DE FLECHAS'); sign.position.set(-0.3, 3.35, 0); sign.scale.set(3.4, 0.43, 1); root.add(sign);
+  const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: '#ffd23e' })); mark.position.set(-0.3, 3.8, 0); root.add(mark);
+  G.World.solid(P.x - 0.3, P.z, 1.0, 2.5, true); G.World.solid(P.x + 0.5, P.z, 0.7, 0.7, true);
+  return {
+    near: (p) => Math.hypot(p.x - (P.x - 0.4), p.z - P.z) < 2.6,
+    update(t, p) {
+      const d = Math.hypot(p.x - P.x, p.z - P.z), face = d < 7 ? Math.atan2(p.x - npc.g.position.x, p.z - npc.g.position.z) : -Math.PI / 2;
+      npc.g.rotation.y += Math.atan2(Math.sin(face - npc.g.rotation.y), Math.cos(face - npc.g.rotation.y)) * 0.08;
+      npc.torso.rotation.x = Math.sin(t * 1.7) * 0.025; npc.head.rotation.y = d < 7 ? 0 : Math.sin(t * 0.5) * 0.5;
+      npc.arms[0].rotation.set(Math.sin(t * 1.7) * 0.04, 0, -0.12); npc.arms[1].rotation.set(0, 0, 0.12);
+      display.forEach((a, i) => { a.position.y = 1.36 + Math.sin(t * 2.2 + i * 2) * 0.06; a.rotation.y = t * 1.2; });
+      mark.position.y = 3.8 + Math.sin(t * 3) * 0.08; mark.rotation.y = t * 2;
+    }
+  };
+};
+
+/* A flecha é usada: a luz troca de cor, vai freando e para na cor da raridade sorteada. */
+G.ARROW_LIGHT = [
+  { id: 'comum', name: 'Comum', color: '#ffffff' }, { id: 'raro', name: 'Raro', color: '#3d9bff' }, { id: 'epico', name: 'Épico', color: '#b04dff' },
+  { id: 'lendario', name: 'Lendário', color: '#ff9d1e' }, { id: 'mitico', name: 'Mítico', color: '#ff2f4d' }, { id: 'cromatico', name: 'Cromático', color: '#7dfff0' }
+];
+G.ArrowUse = function (scene, player, rarity, onStep) {
+  const LIGHT = G.ARROW_LIGHT, N = 15, target = LIGHT.findIndex((l) => l.id === rarity), START = 0.8;
+  const steps = [];
+  let at = START;
+  for (let k = 0; k < N; k++) {
+    steps.push({ at, i: (((target - (N - 1 - k)) % 6) + 6) % 6 });
+    at += 0.09 + 0.32 * (k / N) * (k / N);
+  }
+  const END = steps[N - 1].at + 1.5;
+  const canvas = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); };
+  const soft = canvas((x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  const fade = canvas((x) => { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  const mats = [], geos = [];
+  const basic = (map) => { const m = new THREE.MeshBasicMaterial({ map, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }); mats.push(m); return m; };
+  const root = new THREE.Group(); root.position.copy(player.root.position); scene.add(root);
+  const mesh = (geo, m, y) => { geos.push(geo); const o = new THREE.Mesh(geo, m); o.position.y = y; root.add(o); return o; };
+  const beam = mesh(new THREE.CylinderGeometry(0.75, 0.9, 7, 20, 1, true), basic(fade), 3.5);
+  const core = mesh(new THREE.CylinderGeometry(0.4, 0.5, 5, 16, 1, true), basic(fade), 2.5);
+  const floor = mesh(new THREE.PlaneGeometry(5.5, 5.5), basic(soft), 0.06); floor.rotation.x = -Math.PI / 2;
+  const halo = new THREE.SpriteMaterial({ map: soft, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); mats.push(halo);
+  const orb = new THREE.Sprite(halo); orb.position.y = 1.2; root.add(orb);
+  let t = 0, next = 0, shown = -1, ended = false;
+  const color = new THREE.Color();
+  G.sfx('summon');
+  return {
+    update(dt) {
+      t += dt;
+      player.cast = Math.min(1, t / START);
+      while (next < N && t >= steps[next].at) {
+        const s = steps[next], l = LIGHT[s.i], last = next === N - 1, p = root.position;
+        shown = s.i; next++;
+        G.sfx(last ? (target >= 5 ? 'chroma' : 'lucky') : 'tick');
+        G.VFX.flash(p.x, p.y + 1.2, p.z, l.color, last ? 4.5 : 1.8);
+        G.VFX.shock(p.x, p.y + 0.12, p.z, l.color, last ? 5 : 2.4, last ? 0.7 : 0.3);
+        if (last) { G.VFX.sparks(p.x, p.y + 1.2, p.z, l.color, 30, 11); G.VFX.sigil(p.x, p.y + 0.07, p.z, l.color, 4.2, 1.4, 8); G.VFX.shake(0.25); ended = true; }
+        onStep(l, last);
+      }
+      if (shown >= 0) {
+        const rainbow = shown === 5;
+        if (rainbow) color.setHSL((t * 0.9) % 1, 1, 0.62); else color.set(LIGHT[shown].color);
+        mats.forEach((m) => m.color.copy(color));
+        const k = ended ? 1 : 0.65 + 0.35 * (next / N), pulse = 1 + Math.sin(t * 18) * 0.06;
+        beam.material.opacity = 0.45 * k; core.material.opacity = 0.65 * k; floor.material.opacity = 0.75 * k; halo.opacity = 0.7 * k;
+        beam.scale.set(pulse * k, 1, pulse * k); core.scale.set(pulse, k, pulse);
+        orb.scale.setScalar((ended ? 2.6 : 1.5) * pulse);
+      } else { // a flecha começa a brilhar
+        halo.opacity = 0.5 * (t / START); orb.scale.setScalar(0.4 + t); orb.position.y = 1.2 + t * 0.6;
+      }
+      if (shown >= 0) orb.position.y = 1.2;
+      beam.rotation.y = t * 3; core.rotation.y = -t * 5;
+      return t < END;
+    },
+    dispose() {
+      player.cast = null; scene.remove(root);
+      mats.forEach((m) => m.dispose()); geos.forEach((g) => g.dispose()); soft.dispose(); fade.dispose();
+    }
+  };
+};
+</script>
+<script>
 /* Vida, inimigos "Sombra", moedas no chão, companheiro espiritual e habilidades. */
 window.G = window.G || {};
 G.Combat = function (scene, player, ui) {
@@ -4138,6 +4294,7 @@ G.Combat = function (scene, player, ui) {
   const NPC = { x: -2.8, z: 6 };
   const npc = G.makeHuman({ coat: '#2f7d6d', pants: '#4b3f36', extra: '#f0b23c', hat: 'vigia' });
   npc.g.position.set(NPC.x, 0, NPC.z); npc.g.rotation.y = 1.2; scene.add(npc.g);
+  const shop = G.Shop(scene);
   const SCI = { x: G.World.CAVE.x, z: G.World.CAVE.z + 5 };
   const sci = G.makeHuman({ coat: '#e9edf2', pants: '#2f3a52', extra: '#3fe0c0', skin: '#dcae8c', hat: 'doutor' });
   sci.g.scale.setScalar(0.96);
@@ -4454,7 +4611,7 @@ G.Combat = function (scene, player, ui) {
   }
   function summon() {
     const id = S.data.slots[S.data.active];
-    if (!id) return ui.toast('Você ainda não tem um espírito. Abra o MENU e gire!');
+    if (!id) return ui.toast('Você ainda não tem um stand. Use uma Flecha da loja!');
     if (out) { const q = rex ? rex.group.position : sal ? sal.group.position : fer ? fer.group.position : death ? player.root.position : spirit.group.position; G.VFX.summonFx(q.x, player.root.position.y, q.z, spiritId, true); G.voice('vanish', spiritId); return dismiss(); }
     spiritId = id; out = true; grow = 0;
     if (id === 'mitico') G.sfx('transform');
@@ -4547,6 +4704,7 @@ G.Combat = function (scene, player, ui) {
     get nearNpc() {
       const p = player.root.position;
       if (Math.hypot(p.x - NPC.x, p.z - NPC.z) < 3.2) return 'aiko';
+      if (shop.near(p)) return 'shop';
       return Math.hypot(p.x - SCI.x, p.z - SCI.z) < 3 ? 'sci' : null;
     },
     update(dt) {
@@ -4560,6 +4718,7 @@ G.Combat = function (scene, player, ui) {
         p.x = door.x; p.z = door.z; p.y = G.World.groundY(door.x, door.z); player.warp(p); player.root.rotation.y = door.yaw; G.camSnap = door.yaw;
         ui.fade(door.inside ? 'Caverna do Salamyr' : 'Moriakari'); G.sfx('summon');
       }
+      shop.update(t, p);
       { // cientista
         const d = Math.hypot(p.x - SCI.x, p.z - SCI.z);
         const face = d < 8 ? Math.atan2(p.x - SCI.x, p.z - SCI.z) : Math.PI;
@@ -4859,7 +5018,7 @@ G.UI = function (hooks) {
     [['Vida', st.hp], ['Força', st.str], ['Defesa', Math.round(st.def * 100) + '%'], ['Velocidade', Math.round(st.spd * 100) + '%'], ['Clã', d.clan || 'nenhum'], ['Espírito', d.slots[d.active] ? G.SPIRITS[d.slots[d.active]].name : 'nenhum']]
       .forEach(([k, v]) => { const x = el(grid, 'div'); el(x, 'small', null, k); el(x, 'b', null, String(v)); });
     btn(content, 'ESPÍRITOS (3 slots)', slots);
-    btn(content, 'GIRAR ESPÍRITO', spiritRoll);
+    el(content, 'p', 'note', 'Stands novos: compre uma Flecha na loja da rua e use pela barra de itens.');
     btn(content, 'GIRAR CLÃ', clanRoll);
     btn(content, 'PERSONALIZAR', () => { menu.hidden = true; hooks.customize(); });
     btn(content, G.gfx.high ? 'GRÁFICOS: ALTO' : 'GRÁFICOS: LEVE', () => G.gfx.toggle());
@@ -4915,40 +5074,52 @@ G.UI = function (hooks) {
     setTimeout(done, time * 1000 + 400);
   }
 
-  let luckyTab = false;
   const label = (o) => G.SPIRITS[o.id].name + (o.mut ? ' Abissal' : '');
-  function spiritRoll(result) {
-    if (result && result.id) luckyTab = result.lucky;
-    screen('GIRAR ESPÍRITO', true);
-    const tabs = el(content, 'div', 'spin-tabs');
-    btn(tabs, 'GIRO NORMAL\n' + (S.data.freeSpirit ? 'GRÁTIS' : fmt(S.SPIN)), () => { luckyTab = false; spiritRoll(); }, luckyTab ? '' : 'primary');
-    btn(tabs, '★ GIRO DA SORTE\n' + fmt(S.LUCKY_SPIN), () => { luckyTab = true; spiritRoll(); }, luckyTab ? 'lucky-btn on' : 'lucky-btn');
-    const lucky = luckyTab, cost = lucky ? S.LUCKY_SPIN : S.spinCost();
-    const table = S.odds(lucky), odds = el(content, 'div', 'odds' + (lucky ? ' lucky' : ''));
+  /* chances de uma flecha, separadas por raridade */
+  function oddsList(parent, lucky) {
+    const table = S.odds(lucky), odds = el(parent, 'div', 'odds' + (lucky ? ' lucky' : ''));
     S.RARITY.forEach((r) => {
       const mine = table.filter((o) => S.rarityOf(o.id) === r.id);
       const head = el(odds, 'div'); head.style.color = r.color;
       el(head, 'b', null, r.name); el(head, 'b', null, +mine.reduce((n, o) => n + o.chance, 0).toFixed(1) + '%');
       mine.forEach((o) => { const x = el(odds, 'div', 'sub'); el(x, 'span', null, label(o)); el(x, 'span', null, String(o.chance).replace('.', ',') + '%'); });
     });
-    if (!lucky) el(content, 'p', 'note', 'Ravoryx tem 2% de chance de vir com a Mutação Abissal.');
-    if (result && result.id) el(content, 'p', 'note big', 'Saiu: ' + rarity(result.id).name + ' • ' + label(result) + '! Saldo: ' + fmt(result.before) + ' → ' + fmt(result.after));
-    else el(content, 'p', 'note', cost ? 'Saldo: ' + fmt(S.data.coins) + ' → ' + (S.data.coins >= cost ? fmt(S.data.coins - cost) + ' depois do giro' : 'faltam ' + fmt(cost - S.data.coins)) : 'Seu primeiro giro é grátis!');
-    const go = btn(content, S.data.coins < cost ? 'MOEDAS INSUFICIENTES' : lucky ? '★ GIRAR DA SORTE (' + fmt(cost) + ')' : cost ? 'GIRAR (' + fmt(cost) + ')' : 'GIRAR GRÁTIS', () => {
-      if (busy) return;
-      const r = S.spinSpirit(lucky); if (!r) return;
-      busy = true; go.disabled = true; content.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-      content.querySelector('.wallet').textContent = lucky ? '★ GIRO DA SORTE ★' : 'Girando...';
-      const labels = table.map((o) => [rarity(o.id).name + ' • ' + label(o), rarity(o.id).color]);
-      const index = table.findIndex((o) => o.id === r.id && (o.mut === null || o.mut === r.mut));
-      if (lucky) G.sfx('lucky');
-      reel(labels, index, () => reveal(r), lucky);
-    }, lucky ? 'lucky-btn on' : 'primary', S.data.coins < cost);
+  }
+  function shop() {
+    const y = menu.scrollTop;
+    screen('LOJA DE FLECHAS');
+    el(content, 'p', 'note', 'Uma flecha desperta um stand. Compre, feche a loja, toque nela na barra de itens e toque na tela para usar.');
+    Object.keys(S.ITEMS).forEach((kind) => {
+      const it = S.ITEMS[kind];
+      el(content, 'h3', null, (it.lucky ? '★ ' : '') + it.name + ' — você tem ' + S.data.items[kind]);
+      oddsList(content, it.lucky);
+      btn(content, S.data.coins < it.price ? 'FALTAM ' + fmt(it.price - S.data.coins) + ' MOEDAS' : 'COMPRAR (' + fmt(it.price) + ')', () => {
+        if (!S.buy(kind)) return;
+        G.sfx('coin'); shop(); api.toast(it.name + ' comprada!');
+      }, it.lucky ? 'lucky-btn on' : 'primary', S.data.coins < it.price);
+    });
+    el(content, 'p', 'note', 'Ravoryx tem 2% de chance de vir com a Mutação Abissal na Flecha comum.');
     if (S.data.history.length) {
       el(content, 'h3', null, 'Últimos resultados');
       const list = el(content, 'div', 'odds');
-      S.data.history.forEach((h) => { const x = el(list, 'div'); x.style.color = rarity(h.id).color; el(x, 'span', null, label(h)); el(x, 'b', null, h.lucky ? '★ Sorte' : 'Normal'); });
+      S.data.history.forEach((h) => { const x = el(list, 'div'); x.style.color = rarity(h.id).color; el(x, 'span', null, label(h)); el(x, 'b', null, h.lucky ? '★ Dourada' : 'Flecha'); });
     }
+    btn(content, 'VOLTAR AO JOGO', close);
+    menu.scrollTop = y;
+  }
+  /* painel do canto: chances da flecha que está na mão */
+  function held(kind) {
+    const box = $('odds-corner');
+    ['flecha', 'dourada'].forEach((k) => $('slot-' + k).classList.toggle('on', k === kind));
+    box.hidden = !kind; box.innerHTML = '';
+    if (!kind) return;
+    const it = S.ITEMS[kind];
+    el(box, 'b', 'head', it.name);
+    S.odds(it.lucky).slice().sort((a, b) => b.chance - a.chance).forEach((o) => {
+      const x = el(box, 'div'); x.style.color = rarity(o.id).color;
+      el(x, 'span', null, label(o)); el(x, 'b', null, String(o.chance).replace('.', ',') + '%');
+    });
+    el(box, 'small', null, 'Toque na tela para usar');
   }
 
   /* chuva de estrelas do Giro da Sorte */
@@ -4971,10 +5142,10 @@ G.UI = function (hooks) {
     el(top, 'div', 'rank', info.name.toUpperCase()).style.color = info.color;
     el(top, 'div', 'name', nameOf(r.id, r.mut));
     if (r.mut) el(top, 'div', 'rank', 'MUTAÇÃO!');
-    el(box, 'p', 'note', 'Saldo: ' + fmt(r.before) + ' → ' + fmt(r.after) + (r.slot >= 0 ? ' • Guardado no slot ' + (r.slot + 1) : ' • Slots cheios'));
+    el(box, 'p', 'note', S.ITEMS[r.kind].name + ' usada • restam ' + r.left + (r.slot >= 0 ? ' • Guardado no slot ' + (r.slot + 1) : ' • Slots cheios'));
     const go = btn(box, 'CONTINUAR', () => {
       box.hidden = true; busy = false; hooks.stopReveal(); hooks.changed();
-      if (S.data.pending) replaceScreen(); else spiritRoll(r);
+      if (S.data.pending) replaceScreen(); else close();
     }, 'primary continue');
     go.style.animationDelay = chroma ? '3.2s' : '.8s';
     G.sfx(chroma ? 'chroma' : 'reveal');
@@ -5055,13 +5226,14 @@ G.UI = function (hooks) {
     btn(content, 'VOLTAR AO JOGO', close);
   }
   let who = 'aiko';
-  $('btn-talk').addEventListener('click', () => { hooks.open(); if (who === 'sci') scientist(); else talk(); });
+  $('btn-talk').addEventListener('click', () => { hooks.open(); if (who === 'sci') scientist(); else if (who === 'shop') shop(); else talk(); });
 
   $('btn-menu').addEventListener('click', () => { hooks.open(); home(); });
   $('btn-revive').addEventListener('click', () => { $('defeat').hidden = true; hooks.revive(); });
 
   const floats = [];
   const api = {
+    reveal, held,
     toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; toastTimer = 1.8; },
     fade(text) {
       const f = $('fade'); f.textContent = text; f.hidden = false; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
@@ -5079,6 +5251,11 @@ G.UI = function (hooks) {
       $('hpfill').style.width = Math.max(0, (combat.hp / max) * 100) + '%';
       $('hptext').textContent = Math.ceil(combat.hp) + ' / ' + max;
       $('money').textContent = 'LV ' + S.data.level + ' • ' + fmt(S.data.coins) + ' moedas';
+      ['flecha', 'dourada'].forEach((k) => {
+        const n = S.data.items[k], b = $('slot-' + k), c = b.firstElementChild;
+        if (c.textContent !== String(n)) c.textContent = n;
+        b.classList.toggle('none', !n);
+      });
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
       sp.style.opacity = combat.hasSpirit && combat.cooldown <= 0 ? 1 : 0.5;
@@ -5167,10 +5344,39 @@ G.UI = function (hooks) {
 
   let mode = 'title', heading = player.root.rotation.y, show = null;
   const hud = (on) => { $('hud').hidden = !on; input.release(); };
+  /* item na mão (flecha) e o momento de usar */
+  let held = null, arrow = null, using = null, result = null;
+  function hold(kind) {
+    held = kind;
+    if (arrow) { arrow.parent.remove(arrow); arrow = null; }
+    player.holding = !!kind;
+    if (kind) {
+      arrow = G.arrowModel(kind === 'dourada');
+      arrow.position.set(0, -0.32, 0.05); arrow.rotation.x = 1.15;
+      player.armR.elbow.add(arrow);
+    }
+    ui.held(kind);
+  }
+  function toggle(kind) {
+    if (held === kind) return hold(null);
+    if (!G.Store.data.items[kind]) return ui.toast('Você não tem ' + G.Store.ITEMS[kind].name + '. Compre na loja!');
+    if (G.Store.data.pending) return ui.toast('Escolha um slot no MENU antes');
+    if (combat.death || combat.rex) combat.dismiss(); // a mão precisa estar livre
+    hold(kind);
+  }
+  function useArrow() {
+    result = G.Store.useArrow(held);
+    if (!result) return hold(null);
+    combat.dismiss(); hud(false); mode = 'arrow';
+    const label = $('arrow-label'); label.hidden = false; label.textContent = '';
+    using = G.ArrowUse(scene, player, G.Store.rarityOf(result.id), (light, last) => {
+      label.textContent = light.name.toUpperCase(); label.style.color = light.color; label.classList.toggle('last', last);
+    });
+  }
   const ui = G.UI({
     open() { mode = 'menu'; hud(false); },
     close() { mode = 'play'; hud(true); },
-    customize() { edit(); },
+    customize() { hold(null); edit(); },
     changed() { combat.dismiss(); },
     revive() { combat.revive(); mode = 'play'; hud(true); },
     reveal(id) { show = G.Reveal(id); mode = 'reveal'; },
@@ -5224,15 +5430,31 @@ G.UI = function (hooks) {
       const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
       move.x = input.x * c + input.y * s;
       move.z = -input.x * s + input.y * c;
+      const tapped = input.tap; input.tap = false;
       input.actions.splice(0).forEach((a) => {
-        if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else combat[a]();
+        if (a.indexOf('hot:') === 0) toggle(a.slice(4)); else if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else combat[a]();
       });
       player.guarding = input.guard;
       player.face = input.lock ? cam.yaw + Math.PI : null; // shift lock
       player.update(dt, move, input.run);
       combat.update(dt);
       G.VFX.update(dt);
+      if (held) {
+        if (combat.death || combat.rex) hold(null);
+        else {
+          if (arrow && player.armR.elbow.children.indexOf(arrow) < 0) player.armR.elbow.add(arrow);
+          if (tapped && player.stunT <= 0) useArrow();
+        }
+      }
     } else if (mode !== 'menu') player.update(dt, still, false);
+    if (mode === 'arrow') {
+      input.tap = false; input.actions.length = 0;
+      G.VFX.update(dt);
+      if (!using.update(dt)) {
+        using.dispose(); using = null; hold(null); $('arrow-label').hidden = true;
+        mode = 'menu'; ui.reveal(result);
+      }
+    }
     if (mode !== 'menu') G.World.update(dt, player.root.position);
     if (mode === 'creator') preview(); else cam.update(dt, input);
     ui.hud(dt, camera, combat);
