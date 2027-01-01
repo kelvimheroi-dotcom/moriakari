@@ -191,7 +191,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 2.5: grama e tecido ao vento</p>
+  <p class="tag">Versão 2.6: capa macia</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: ao sul da praça</p>
 </div>
@@ -510,6 +510,32 @@ G.gfx = (function () {
   }
   return { high, surface, halo, beamMaterial, setup, toggle };
 })();
+
+/* Pano macio: entorta a malha em curva (a ponta voa mais que a base) com ondas que descem pelo tecido.
+   A dobradiça fica em y = 0 e o pano pende para baixo. */
+window.G = window.G || {};
+G.softCloth = function (mesh, len) {
+  const N = 14, pos = mesh.geometry.attributes.position, base = pos.array.slice(0);
+  const Y = new Float32Array(N + 1), Z = new Float32Array(N + 1), A = new Float32Array(N + 1);
+  mesh.frustumCulled = false;
+  return function (angle, amp, phase) {
+    const ds = len / N;
+    for (let i = 0; i <= N; i++) {
+      const d = i / N;
+      A[i] = Math.max(0, Math.min(1.6, angle * (0.3 + 1.1 * d) + amp * d * Math.sin(phase - d * 5)));
+      if (i) { const a = (A[i] + A[i - 1]) / 2; Y[i] = Y[i - 1] - Math.cos(a) * ds; Z[i] = Z[i - 1] - Math.sin(a) * ds; }
+    }
+    for (let v = 0; v < pos.count; v++) {
+      const x = base[v * 3], y = base[v * 3 + 1], z = base[v * 3 + 2];
+      if (y > 0) continue;
+      const d = Math.min(1, -y / len), f = d * N, i = Math.min(N - 1, Math.floor(f)), k = f - i;
+      const a = A[i] + (A[i + 1] - A[i]) * k, zz = z + Math.sin(phase * 1.3 + x * 11 - d * 3) * amp * 0.22 * d;
+      pos.setXYZ(v, x, Y[i] + (Y[i + 1] - Y[i]) * k - zz * Math.sin(a), Z[i] + (Z[i + 1] - Z[i]) * k + zz * Math.cos(a));
+    }
+    pos.needsUpdate = true;
+    mesh.geometry.computeVertexNormals();
+  };
+};
 </script>
 <script>
 /* Efeitos visuais: partículas (com reaproveitamento), arcos de golpe e poças. */
@@ -2515,8 +2541,10 @@ G.death12Scythe = function () {
     /* manto e capuz (só na transformação) */
     const cloth = lam('#1b1028', 0.25, { side: THREE.DoubleSide }), trim = lam('#8a2be2', 0.9, { side: THREE.DoubleSide });
     const cape = grp(player.torso, 0, 0.55, -0.02), hood = grp(player.head, 0, 0.02, -0.01);
-    mesh(cape, geo(new THREE.CylinderGeometry(0.37, 0.6, 1.35, 20, 1, true, Math.PI - 2.1, 4.2)), cloth, 0, -0.65, 0).scale.z = 0.75;
-    mesh(cape, geo(new THREE.CylinderGeometry(0.6, 0.63, 0.07, 20, 1, true, Math.PI - 2.1, 4.2)), trim, 0, -1.35, 0).scale.z = 0.75;
+    const capeWaves = [[0.37, 0.6, 1.35, 14, -0.65, cloth], [0.6, 0.63, 0.07, 1, -1.35, trim]].map(([a, b, h, seg, y, m]) => {
+      const g = geo(new THREE.CylinderGeometry(a, b, h, 24, seg, true, Math.PI - 2.1, 4.2)); g.translate(0, y, 0); g.scale(1, 1, 0.75);
+      return G.softCloth(mesh(cape, g, m), 1.385);
+    });
     mesh(hood, geo(new THREE.SphereGeometry(0.27, 16, 12, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.78)), cloth, 0, 0, 0);
     const tipc = mesh(hood, geo(new THREE.ConeGeometry(0.13, 0.3, 8)), cloth, 0, 0.17, -0.2); tipc.rotation.x = -1.1;
     cape.visible = hood.visible = false;
@@ -2778,7 +2806,7 @@ G.death12Scythe = function () {
         if (k >= 1) { if (!x.pull) { scene.remove(x.g); x.m.dispose(); heal(20); } extras.splice(i, 1); }
       }
       scythe.pose(t);
-      if (on()) { const c = player.cloth; cape.rotation.x = Math.max(0, c.x * 0.85 + c.flutter); cape.rotation.z = c.z * 0.5; }
+      if (on()) { const c = player.cloth; cape.rotation.z = c.z * 0.5; capeWaves.forEach((w) => w(c.x * 0.8, c.amp, c.phase)); }
       // foice sempre no ângulo pedido, seja qual for a posição do braço
       scythe.root.parent.rotation.x = pitch - (player.armR.sh.rotation.x + player.armR.elbow.rotation.x) - player.torso.rotation.x;
       if (Math.random() < dt * (on() ? 26 : 7)) V.spawn(p.x + (Math.random() - 0.5) * 1.1, p.y + 0.2 + Math.random() * (on() ? 1.8 : 1.2), p.z + (Math.random() - 0.5) * 1.1, { color: Math.random() < 0.5 ? '#8a2be2' : '#3a1466', size: on() ? 0.45 : 0.18, vy: 0.9, life: 0.55 });
@@ -3139,10 +3167,15 @@ G.Player = function (scene) {
   const s = tops.Sobretudo;
   /* cada pano do sobretudo pende de uma dobradiça na cintura */
   const hinge = (x, z) => group(s, x, up(0.93), z), flaps = [];
-  const back = hinge(0, -0.19); part(back, B(0.48, 0.74, 0.05), coat, 0, -0.37, 0); flaps.push([back, 1, 0]);
+  /* pano com várias divisões para poder ondular */
+  const sheet = (parent, w, h, d, x, y, tilt, mat) => {
+    const g = new THREE.BoxGeometry(w, h, d, 4, 14, 1); g.rotateZ(tilt); g.translate(x, y, 0);
+    return G.softCloth(part(parent, g, mat, 0, 0, 0), h / 2 - y);
+  };
+  const back = hinge(0, -0.19); flaps.push([back, 1, 0, sheet(back, 0.48, 0.74, 0.05, 0, -0.37, 0, coat)]);
   [-1, 1].forEach((k) => {
-    const front = hinge(k * 0.17, -0.06); part(front, B(0.22, 0.72, 0.05), coat, 0, -0.35, 0).rotation.z = k * 0.1; flaps.push([front, 0.55, k]);
-    const side = hinge(k * 0.26, -0.02); part(side, B(0.05, 0.75, 0.3), coat, k * 0.02, -0.36, 0).rotation.z = k * 0.12; flaps.push([side, 0.75, k]);
+    const front = hinge(k * 0.17, -0.06); flaps.push([front, 0.55, k, sheet(front, 0.22, 0.72, 0.05, 0, -0.35, k * 0.1, coat)]);
+    const side = hinge(k * 0.26, -0.02); flaps.push([side, 0.75, k, sheet(side, 0.05, 0.75, 0.3, k * 0.02, -0.36, k * 0.12, coat)]);
     part(s, B(0.11, 0.34, 0.05), accent, k * 0.11, up(1.36), 0.19).rotation.z = -k * 0.35;
   });
   part(s, C(0.25, 0.25, 0.07), dark, 0, up(0.93), 0).scale.z = 0.75; part(s, B(0.09, 0.08, 0.04), gold, 0, up(0.93), 0.19);
@@ -3151,9 +3184,8 @@ G.Player = function (scene) {
   part(o, C(0.245, 0.245, 0.09), gold, 0, up(0.94), 0).scale.z = 0.73;
   const e = tops.Extravagante;
   part(e, C(0.14, 0.14, 0.14), accent, 0, up(1.56), 0);
-  const scarf = group(e, 0.14, up(1.52), -0.24); // cachecol em duas partes
-  part(scarf, B(0.14, 0.4, 0.04), accent, 0, -0.2, 0);
-  const scarfTip = group(scarf, 0, -0.39, 0); part(scarfTip, B(0.13, 0.38, 0.035), accent, 0, -0.18, 0);
+  const scarf = group(e, 0.14, up(1.52), -0.24); // cachecol macio
+  const scarfWave = sheet(scarf, 0.14, 0.78, 0.035, 0, -0.39, 0, accent);
   for (let i = 0; i < 5; i++) part(e, S(0.04), gold, -0.16 + i * 0.08, up(1.36 - Math.sin(i / 4 * Math.PI) * 0.12), 0.21);
   [-1, 1].forEach((k) => { part(e, new THREE.TorusGeometry(0.075, 0.022, 6, 16), gold, k * 0.3, up(1.52), 0.08); part(e, new THREE.ConeGeometry(0.09, 0.34, 4), accent, k * 0.19, up(1.67), -0.13).rotation.z = -k * 0.45; });
 
@@ -3170,7 +3202,7 @@ G.Player = function (scene) {
   root.position.set(1.5, 0, 10);
   root.rotation.y = Math.PI;
   /* tecido: mola simples que joga o pano para trás ao correr/pular e para o lado ao virar */
-  const cloth = { x: 0, z: 0, vx: 0, vz: 0, flutter: 0, yaw: Math.PI };
+  const cloth = { x: 0, z: 0, vx: 0, vz: 0, flutter: 0, phase: 0, amp: 0, yaw: Math.PI };
   function sway(dt, k) {
     const turn = Math.atan2(Math.sin(root.rotation.y - cloth.yaw), Math.cos(root.rotation.y - cloth.yaw)) / Math.max(dt, 0.001);
     cloth.yaw = root.rotation.y;
@@ -3179,12 +3211,13 @@ G.Player = function (scene) {
     cloth.vx += ((wantX - cloth.x) * 60 - cloth.vx * 7) * dt; cloth.x += cloth.vx * dt;
     cloth.vz += ((wantZ - cloth.z) * 45 - cloth.vz * 6) * dt; cloth.z += cloth.vz * dt;
     cloth.flutter = Math.sin(t * (5 + speed)) * (0.025 + k * 0.1);
-    flaps.forEach(([g, amount, side]) => {
-      g.rotation.x = Math.max(0, cloth.x * amount + cloth.flutter * (side < 0 ? -0.6 : 1) * amount);
+    cloth.phase += dt * (3 + Math.min(speed, 8) * 1.3); cloth.amp = 0.07 + k * 0.3 + (grounded ? 0 : 0.12);
+    flaps.forEach(([g, amount, side, wave], n) => {
       g.rotation.z = cloth.z * 0.6 + side * cloth.x * 0.12;
+      wave(cloth.x * amount * 0.95, cloth.amp * amount, cloth.phase + n * 0.9);
     });
-    scarf.rotation.x = 0.1 + cloth.x * 0.9 + cloth.flutter; scarf.rotation.z = cloth.z;
-    scarfTip.rotation.x = cloth.x * 0.35 + Math.sin(t * (6 + speed) - 1.2) * (0.05 + k * 0.22);
+    scarf.rotation.z = cloth.z;
+    scarfWave(0.1 + cloth.x * 0.9, 0.12 + cloth.amp * 1.3, cloth.phase * 1.15);
   }
 
   return {
