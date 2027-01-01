@@ -191,7 +191,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 2.6: capa macia</p>
+  <p class="tag">Versão 2.7: caverna na floresta e flores</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Caverna: ao sul da praça</p>
 </div>
@@ -694,6 +694,9 @@ G.World = (function () {
   const circles = []; // {x,z,r}
   const batches = new Map();
   const halos = [];
+  /* canteiros [x, z, largura, fundo]: sob as árvores da rua e no terreno onde ficava a caverna */
+  const GARDENS = [[18, 49.5, 15, 9]];
+  for (let x = -38; x <= -14; x += 8) GARDENS.push([x, 6.5, 2, 2], [-x, -6.5, 2, 2]);
   const mats = {};
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -855,12 +858,17 @@ G.World = (function () {
       flat(2.2, 0.55, paint, p, 0.012, i * 1.05);
     });
     flat(20, 20, grass, 19, 0.15, 19); // pracinha
+    GARDENS.forEach(([x, z, w, d]) => flat(w, d, grass, x, 0.152, z));
   }
 
   /* Mata Selvagem: trilha, árvores, pedras, ruínas e duas arenas de chefe */
   function wildZone() {
     const dirt = mat('#8a6a48'), rock = mat('#7d7a78'), stone = mat('#8f877a'), moss = mat('#5f7a45');
     flat(7, 64, dirt, 0, 0.035, -88);
+    // trilha até a caverna
+    flat(29, 3.4, dirt, 17.5, 0.036, -63.5); flat(4.4, 6, dirt, DOOR.x, 0.037, -66.5);
+    box(0.18, 1.7, 0.18, mat('#5d4334'), 5.4, 0.85, -61.2); sign('洞窟 CAVERNA →', '#3a2f22', 3, 5.4, 1.9, -61.08, 0);
+    circles.push({ x: 5.4, z: -61.2, r: 0.25 });
     [[-28, -96], [28, -100]].forEach(([x, z], n) => {
       add(new THREE.CylinderGeometry(12, 12, 0.06, 36), n ? mat('#4a4636') : dirt, x, 0.04, z, 0, false);
       flat(16, 4, dirt, x / 2, 0.033, z + 4);
@@ -878,7 +886,7 @@ G.World = (function () {
     box(11, 0.45, 0.5, red, 0, 5.1, -59); box(9.6, 0.3, 0.35, red, 0, 4.3, -59);
     sign('危険 MATA', '#5a2a20', 4, 0, 4.7, -58.6, 0);
     [-30, 30].forEach((x) => solid(x, -LIMIT - 0.5, 52, 1.2)); // muro norte, com passagem no meio
-    const clear = (x, z) => Math.abs(x) < 6 || Math.hypot(x + 28, z + 96) < 15 || Math.hypot(x - 28, z + 100) < 15;
+    const clear = (x, z) => Math.abs(x) < 6 || (x > 0 && x < 39 && z > -67) || (Math.abs(x - DOOR.x) < 9 && z > -80) || Math.hypot(x + 28, z + 96) < 15 || Math.hypot(x - 28, z + 100) < 15;
     for (let i = 0; i < 80; i++) {
       const x = -54 + rnd() * 108, z = -60 - rnd() * 60;
       if (clear(x, z)) continue;
@@ -927,19 +935,19 @@ G.World = (function () {
     solid(-11.6, 54.4, 3.4, 1.5, true);
   }
 
-  /* Caverna do Salamyr: pedras na superfície e o interior num ponto separado do mapa */
-  const DOOR = { x: 18, z: 45.2 }, CAVE = { x: 0, z: 150, w: 18, d: 22 };
+  /* Caverna do Salamyr: pedras na Mata Selvagem e o interior num ponto separado do mapa */
+  const DOOR = { x: 30, z: -70 }, CAVE = { x: 0, z: 150, w: 18, d: 22 };
   function cave(scene) {
     const rock = mat('#6d665f'), rock2 = mat('#57514d'), moss = mat('#4f7a46'), black = new THREE.MeshBasicMaterial({ color: '#050307' }), glow = mat('#8dff2a', { emissive: '#4fb012' });
     const stone = (r, m, x, y, z, ry) => add(new THREE.IcosahedronGeometry(r, 0), m, x, y, z, ry || rnd() * 3);
-    // morro e boca da caverna (virada para a praça)
+    // morro e boca da caverna (virada para a cidade)
     [[-2.6, 1.0, 0.4, 1.9], [2.6, 1.0, 0.5, 1.9], [-2.2, 2.7, 0.9, 1.6], [2.2, 2.7, 0.9, 1.6], [0, 3.7, 1.1, 2.0], [-3.9, 0.6, 2.4, 2.2], [3.9, 0.6, 2.4, 2.2], [0, 2.4, 3.4, 3.2], [-2, 1, 4.6, 2.6], [2, 1, 4.6, 2.6]]
-      .forEach(([x, y, z, r], i) => stone(r, i % 2 ? rock : rock2, DOOR.x + x, y, DOOR.z + z));
-    add(new THREE.PlaneGeometry(2.8, 2.9), black, DOOR.x, 1.45, DOOR.z + 0.35, Math.PI, false);
-    [-1.5, 1.5].forEach((x) => { add(new THREE.OctahedronGeometry(0.28, 0), glow, DOOR.x + x, 0.55, DOOR.z - 1.1, 0); halos.push(['rgba(150,255,60,.8)', 1.6, DOOR.x + x, 0.6, DOOR.z - 1.1]); });
-    stone(0.5, moss, DOOR.x - 1.2, 4.5, DOOR.z + 0.4); stone(0.4, moss, DOOR.x + 1.6, 4.1, DOOR.z + 0.2);
-    sign('洞窟 CAVERNA', '#3a2f22', 3.2, DOOR.x, 3.35, DOOR.z - 0.9, Math.PI);
-    solid(DOOR.x - 2.7, DOOR.z + 1.6, 2.4, 3.4); solid(DOOR.x + 2.7, DOOR.z + 1.6, 2.4, 3.4); solid(DOOR.x, DOOR.z + 3, 3.2, 4);
+      .forEach(([x, y, z, r], i) => stone(r, i % 2 ? rock : rock2, DOOR.x + x, y, DOOR.z - z));
+    add(new THREE.PlaneGeometry(2.8, 2.9), black, DOOR.x, 1.45, DOOR.z - 0.35, 0, false);
+    [-1.5, 1.5].forEach((x) => { add(new THREE.OctahedronGeometry(0.28, 0), glow, DOOR.x + x, 0.55, DOOR.z + 1.1, 0); halos.push(['rgba(150,255,60,.8)', 1.6, DOOR.x + x, 0.6, DOOR.z + 1.1]); });
+    stone(0.5, moss, DOOR.x - 1.2, 4.5, DOOR.z - 0.4); stone(0.4, moss, DOOR.x + 1.6, 4.1, DOOR.z - 0.2);
+    sign('洞窟 CAVERNA', '#3a2f22', 3.2, DOOR.x, 3.35, DOOR.z + 0.9, 0);
+    solid(DOOR.x - 2.7, DOOR.z - 1.6, 2.4, 3.4); solid(DOOR.x + 2.7, DOOR.z - 1.6, 2.4, 3.4); solid(DOOR.x, DOOR.z - 3, 3.2, 4);
     // interior
     const { x: cx, z: cz, w, d } = CAVE;
     flat(w, d, mat('#4a423c'), cx, 0.03, cz);
@@ -975,29 +983,15 @@ G.World = (function () {
   }
   /* devolve para onde ir quando o jogador pisa numa passagem */
   function portal(p) {
-    if (p.z < 100 && Math.abs(p.x - DOOR.x) < 1.4 && p.z > DOOR.z - 0.3 && p.z < DOOR.z + 1.2) return { x: CAVE.x, z: CAVE.z - CAVE.d / 2 + 4, yaw: 0, inside: true };
-    if (p.z > 100 && Math.abs(p.x - CAVE.x) < 1.6 && p.z < CAVE.z - CAVE.d / 2 + 2.3) return { x: DOOR.x, z: DOOR.z - 2.2, yaw: Math.PI, inside: false };
+    if (p.z < 100 && Math.abs(p.x - DOOR.x) < 1.4 && p.z < DOOR.z + 0.3 && p.z > DOOR.z - 1.2) return { x: CAVE.x, z: CAVE.z - CAVE.d / 2 + 4, yaw: 0, inside: true };
+    if (p.z > 100 && Math.abs(p.x - CAVE.x) < 1.6 && p.z < CAVE.z - CAVE.d / 2 + 2.3) return { x: DOOR.x, z: DOOR.z + 2.2, yaw: 0, inside: false };
     return null;
   }
 
-  /* grama instanciada: só na pracinha e na Mata Selvagem (fora da trilha e das arenas) */
+  /* grama e flores instanciadas: pracinha, canteiros, beira dos muros e Mata Selvagem */
   const wind = { uTime: { value: 0 }, uPlayer: { value: null } };
-  function grassField(scene) {
-    const pos = [], col = [], nor = [];
-    const base = [0.40, 0.52, 0.30], tip = [0.66, 0.78, 0.42];
-    for (let i = 0; i < 4; i++) { // tufo de 4 folhas
-      const a = i * 1.7, ox = Math.cos(a) * 0.09, oz = Math.sin(a) * 0.09, sx = -Math.sin(a) * 0.035, sz = Math.cos(a) * 0.035, h = 0.22 + (i % 3) * 0.06;
-      pos.push(ox - sx, 0, oz - sz, ox + sx, 0, oz + sz, ox * 2.1, h, oz * 2.1);
-      pos.push(ox + sx, 0, oz + sz, ox - sx, 0, oz - sz, ox * 2.1, h, oz * 2.1); // verso
-      col.push(...base, ...base, ...tip, ...base, ...base, ...tip);
-      for (let n = 0; n < 6; n++) nor.push(0, 1, 0);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    wind.uPlayer.value = new THREE.Vector3(0, 0, 999);
+  /* faz a malha balançar com o vento e abrir passagem para o jogador */
+  function windy(material) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = wind.uTime; shader.uniforms.uPlayer = wind.uPlayer;
       shader.vertexShader = 'uniform float uTime;\nuniform vec3 uPlayer;\n' + shader.vertexShader.replace('#include <begin_vertex>', [
@@ -1015,6 +1009,80 @@ G.World = (function () {
         'transformed.y -= near * bend * 0.5;'
       ].join('\n'));
     };
+    return material;
+  }
+  function plantGeo(pos, col) {
+    const geo = new THREE.BufferGeometry(), nor = [];
+    for (let i = 0; i < pos.length / 3; i++) nor.push(0, 1, 0);
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    return geo;
+  }
+  function flowerField(scene) {
+    // cabeça: 5 pétalas (a cor vem de cada flor); talo e miolo têm cor fixa
+    const head = [], stem = [], col = [], H = 0.4;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.2566, p = (d, r, y) => [Math.cos(a + d) * r, y, Math.sin(a + d) * r];
+      head.push(0, H, 0, ...p(0.55, 0.12, H + 0.025), ...p(0, 0.2, H + 0.05));
+      head.push(0, H, 0, ...p(0, 0.2, H + 0.05), ...p(-0.55, 0.12, H + 0.025));
+      const y = H + 0.022;
+      stem.push(0, y, 0, Math.cos(a + 1.2566) * 0.06, y, Math.sin(a + 1.2566) * 0.06, Math.cos(a) * 0.06, y, Math.sin(a) * 0.06);
+      for (let n = 0; n < 3; n++) col.push(1, 0.82, 0.18);
+    }
+    [[0.012, 0], [0, 0.012]].forEach(([x, z]) => {
+      stem.push(-x, 0, -z, x, 0, z, 0, H, 0, x, 0, z, -x, 0, -z, 0, H, 0);
+      for (let n = 0; n < 6; n++) col.push(0.25, 0.45, 0.2);
+    });
+    const spots = [], tones = ['#ff4f97', '#ffcc00', '#ffffff', '#9b5cff', '#ff3b30', '#2fa8ff'];
+    const clusters = (x0, x1, z0, z1, n, y, skip) => {
+      for (let i = 0; i < Math.round(n * (G.gfx.high ? 1 : 0.55)); i++) {
+        const cx = x0 + rnd() * (x1 - x0), cz = z0 + rnd() * (z1 - z0), tone = tones[Math.floor(rnd() * tones.length)];
+        for (let f = 0, total = 4 + Math.floor(rnd() * 6); f < total; f++) {
+          const x = cx + (rnd() - 0.5) * 1.3, z = cz + (rnd() - 0.5) * 1.3;
+          if (x < x0 || x > x1 || z < z0 || z > z1 || (skip && skip(x, z))) continue;
+          spots.push([x, y, z, tone]);
+        }
+      }
+    };
+    clusters(9.5, 28.5, 9.5, 28.5, 30, 0.15, praca);
+    GARDENS.forEach(([x, z, w, d], i) => clusters(x - w / 2 + 0.2, x + w / 2 - 0.2, z - d / 2 + 0.2, z + d / 2 - 0.2, i ? 2 : 26, 0.152, i ? null : (a, b) => Math.hypot(a - 13, b - 50) < 0.5 || Math.hypot(a - 23.5, b - 51.5) < 0.5));
+    clusters(-55, 55, -120, -60, 90, 0.02, mata);
+    const stemGeo = plantGeo(stem, col), headGeo = plantGeo(head);
+    const green = new THREE.InstancedMesh(stemGeo, windy(new THREE.MeshLambertMaterial({ vertexColors: true })), spots.length);
+    const petals = new THREE.InstancedMesh(headGeo, windy(new THREE.MeshLambertMaterial({ emissive: '#101010' })), spots.length);
+    const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
+    spots.forEach(([x, y, z, tone], i) => {
+      const s = 0.85 + rnd() * 0.45;
+      m.makeRotationY(rnd() * 6.28); m.scale(size.set(s, s, s)); m.setPosition(x, y, z);
+      green.setMatrixAt(i, m); petals.setMatrixAt(i, m);
+      petals.setColorAt(i, c.set(tone));
+    });
+    [green, petals].forEach((o) => { o.frustumCulled = false; scene.add(o); });
+    return spots.length;
+  }
+  /* onde não nasce planta: fonte e bancos da praça; trilhas, arenas e caverna na Mata */
+  const praca = (x, z) => Math.hypot(x - 19, z - 19) < 2.4 || (Math.abs(x - 19) < 1.4 && (Math.abs(z - 13.5) < 0.6 || Math.abs(z - 24.5) < 0.6));
+  const mata = (x, z) => Math.abs(x) < 4 || Math.hypot(x + 28, z + 96) < 12.4 || Math.hypot(x - 28, z + 100) < 12.4 ||
+    (Math.abs(x + 14) < 8.3 && Math.abs(z + 92) < 2.3) || (Math.abs(x - 14) < 8.3 && Math.abs(z + 96) < 2.3) ||
+    (x > 2 && x < 32.5 && Math.abs(z + 63.5) < 1.9) || (Math.abs(x - DOOR.x) < 2.4 && z > -70 && z < -62) || (Math.abs(x - DOOR.x) < 5.5 && z <= -69.5 && z > -77);
+  function grassField(scene) {
+    const pos = [], col = [], nor = [];
+    const base = [0.40, 0.52, 0.30], tip = [0.66, 0.78, 0.42];
+    for (let i = 0; i < 4; i++) { // tufo de 4 folhas
+      const a = i * 1.7, ox = Math.cos(a) * 0.09, oz = Math.sin(a) * 0.09, sx = -Math.sin(a) * 0.035, sz = Math.cos(a) * 0.035, h = 0.22 + (i % 3) * 0.06;
+      pos.push(ox - sx, 0, oz - sz, ox + sx, 0, oz + sz, ox * 2.1, h, oz * 2.1);
+      pos.push(ox + sx, 0, oz + sz, ox - sx, 0, oz - sz, ox * 2.1, h, oz * 2.1); // verso
+      col.push(...base, ...base, ...tip, ...base, ...base, ...tip);
+      for (let n = 0; n < 6; n++) nor.push(0, 1, 0);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    wind.uPlayer.value = new THREE.Vector3(0, 0, 999);
+    windy(material);
     const spots = [];
     const scatter = (x0, x1, z0, z1, step, y, skip) => {
       for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
@@ -1024,9 +1092,10 @@ G.World = (function () {
       }
     };
     const dense = G.gfx.high ? 1 : 1.5;
-    scatter(9.3, 28.7, 9.3, 28.7, 0.52 * dense, 0.15, (x, z) => Math.hypot(x - 19, z - 19) < 2.4 || (Math.abs(x - 19) < 1.4 && (Math.abs(z - 13.5) < 0.6 || Math.abs(z - 24.5) < 0.6)));
-    scatter(-55, 55, -121, -60, 1 * dense, 0.02, (x, z) => Math.abs(x) < 4 || Math.hypot(x + 28, z + 96) < 12.4 || Math.hypot(x - 28, z + 100) < 12.4 ||
-      (Math.abs(x + 14) < 8.3 && Math.abs(z + 92) < 2.3) || (Math.abs(x - 14) < 8.3 && Math.abs(z + 96) < 2.3));
+    scatter(9.3, 28.7, 9.3, 28.7, 0.48 * dense, 0.15, praca);
+    GARDENS.forEach(([x, z, w, d]) => scatter(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0.45 * dense, 0.152, () => false));
+    [-54.8, 54.8].forEach((x) => scatter(x - 0.9, x + 0.9, -55, x < 0 ? 44 : 55, 0.55 * dense, 0.14, (a, b) => Math.abs(b) < 4.4));
+    scatter(-55, 55, -121, -60, 0.88 * dense, 0.02, mata);
     const mesh = new THREE.InstancedMesh(geo, material, spots.length);
     const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
     spots.forEach(([x, y, z], i) => {
@@ -1039,7 +1108,7 @@ G.World = (function () {
     scene.add(mesh);
     return spots.length;
   }
-  let grassCount = 0;
+  let grassCount = 0, flowerCount = 0;
   function update(dt, player) {
     wind.uTime.value += dt;
     if (wind.uPlayer.value) wind.uPlayer.value.copy(player);
@@ -1105,6 +1174,7 @@ G.World = (function () {
       tree(v, -51, v > 0); if (v > 0) tree(v, 51, false); // o lado oeste agora é da máfia
     });
     wildZone();
+    tree(13, 50, true); tree(23.5, 51.5, false); // jardim do sul
     mafiaBase(scene);
     cave(scene);
     // silhuetas distantes
@@ -1114,6 +1184,7 @@ G.World = (function () {
     }
     flush(scene);
     grassCount = grassField(scene);
+    flowerCount = flowerField(scene);
     halos.forEach((h) => G.gfx.halo(scene, h[0], h[1], h[2], h[3], h[4]));
     if (G.gfx.high) { // raios de sol entre os prédios
       const ray = G.gfx.beamMaterial('255,190,130', 0.13);
@@ -1172,7 +1243,7 @@ G.World = (function () {
   const inside = (x, z) => (z > 100 && (Math.abs(x - CAVE.x) > CAVE.w / 2 - 0.6 || Math.abs(z - CAVE.z) > CAVE.d / 2 - 0.6)) || boxes.some((b) => !b.low && x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3);
   const groundY = (x, z) => (z <= 100 && Math.abs(x) > 4 && Math.abs(z) > 4 && z > -LIMIT ? 0.14 : 0);
 
-  return { build, update, get grassCount() { return grassCount; }, collide, inside, groundY, portal, DOOR, CAVE, BASE };
+  return { build, update, get grassCount() { return grassCount; }, get flowerCount() { return flowerCount; }, collide, inside, groundY, portal, DOOR, CAVE, BASE };
 })();
 </script>
 <script>
@@ -3552,7 +3623,7 @@ G.Combat = function (scene, player, ui) {
   };
   const SPAWNS = [['bandido', 0, -15], ['bandido', 2, -19], ['bandido', -2, -23], ['bandido', 1, -28], ['bandido', -1, -34],
     ['mafioso', -14, 50.5], ['mafioso', -20, 48.5], ['mafioso', -26, 52], ['mafioso', -33, 49.5], ['mafioso', -38, 51], ['chefe', -41.5, 50.5],
-    ['elite', -10, -68], ['elite', 10, -72], ['elite', -3, -82], ['elite', 8, -90], ['elite', -9, -112], ['elite', 6, -110],
+    ['elite', -12, -77], ['elite', 12, -82], ['elite', -3, -82], ['elite', 8, -90], ['elite', -9, -112], ['elite', 6, -110],
     ['guardiao', -28, -96], ['apex', 28, -100]];
   const NPC = { x: -2.8, z: 6 };
   const npc = G.makeHuman({ coat: '#2f7d6d', pants: '#4b3f36', extra: '#f0b23c', hat: 'vigia' });
