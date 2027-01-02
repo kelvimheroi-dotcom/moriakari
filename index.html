@@ -223,8 +223,6 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 .good button{width:100%;margin:0;padding:10px 4px;font-size:13px}
 .lock-note{display:block;width:100%;color:#ffd23e;font-size:11px;text-align:center}
 
-#btn-evo{position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 108px);pointer-events:auto;min-height:0;width:auto;margin:0;padding:8px 12px;border-radius:12px;border:1.5px solid #ff8ac4;background:linear-gradient(90deg,#1f7fc4e6,#c2407fe6);color:#fff;font:800 11px -apple-system,system-ui,sans-serif}
-#btn-evo[hidden]{display:none}
 .good.act{position:relative;border-color:#ff5fae;background:radial-gradient(circle at 50% 35%,#5a2a6ccc,#171229f2 70%)}
 .good.act i{width:110px;height:125px}
 .good.act.shut{border-color:#ffffff33}
@@ -252,7 +250,6 @@ small.cat{display:block;margin:8px 0 2px;color:#ffd23e;font-weight:800}
     <button id="btn-punch" type="button">SOCO</button>
   </div>
   <button id="btn-dash" type="button">DASH</button>
-  <button id="btn-evo" type="button" hidden>STAND EVOLUTION</button>
   <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button><button id="btn-skill3" type="button" hidden></button></div>
   <div id="mastery" hidden><span id="mastery-text"></span><div><i id="mastery-fill"></i></div><div id="shards" hidden><i id="shard-fill"></i></div></div>
   <div id="mission" hidden></div>
@@ -285,7 +282,7 @@ small.cat{display:block;margin:8px 0 2px;color:#ffd23e;font-weight:800}
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.7: Duality ACT 1 e modelos novos</p>
+  <p class="tag">Versão 3.8: Duality ACT 2, bosque e caverna na montanha</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Flechas: na loja da rua, em frente ao nascimento<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
@@ -418,7 +415,7 @@ G.Store = (function () {
     return STANDS.map((s) => ({ id: s.id, chance: RARITY.find((r) => r.id === s.rarity).chance / STANDS.filter((x) => x.rarity === s.rarity).length, mut: null }));
   };
   const SPIN = 2500, LUCKY_SPIN = 3100, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal', wardrobe: { camisa: false, calca: false, chapeu: false }, bar: [null, null, null], duality: { act: 1, unlocked: 1 } };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal', wardrobe: { camisa: false, calca: false, chapeu: false }, bar: [null, null, null], duality: { act: 1, unlocked: 1, quest: { on: false, hits: 0 } } };
   const ITEMS = { flecha: { name: 'Flecha Dourada', price: SPIN, lucky: false }, dourada: { name: 'Flecha da Sorte', price: LUCKY_SPIN, lucky: true } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -427,7 +424,7 @@ G.Store = (function () {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
 
   data.items = Object.assign({ flecha: 0, dourada: 0 }, data.items);
-  data.duality = Object.assign({ act: 1, unlocked: 1 }, data.duality);
+  data.duality = Object.assign({ act: 1, unlocked: 1, quest: { on: false, hits: 0 } }, data.duality);
   data.bar = [0, 1, 2].map((i) => { const k = data.bar && data.bar[i]; return (k === 'flecha' || k === 'dourada') && data.items[k] > 0 ? k : null; });
   data.wardrobe = Object.assign({ camisa: false, calca: false, chapeu: false }, data.wardrobe);
   // quem ainda tinha o giro grátis ganha uma Flecha no lugar
@@ -495,6 +492,8 @@ G.Store = (function () {
     unequipItem(kind) { const i = data.bar.indexOf(kind); if (i >= 0) { data.bar[i] = null; save(); } },
     /* ACTs do Duality: só os liberados podem ser equipados */
     setAct(n) { if (n < 1 || n > data.duality.unlocked) return false; data.duality.act = n; save(); return true; },
+    startTraining() { data.duality.quest = { on: true, hits: 0 }; save(); },
+    unlockAct2() { const d = data.duality; if (d.quest.hits < 20 || d.unlocked >= 2) return false; d.unlocked = 2; d.act = 2; d.quest.on = false; save(); return true; },
     unlockRequiem() { data.requiem = true; save(); },
     requiemOn: () => !!data.requiem && data.form === 'requiem',
     setForm(f) { if (f === 'requiem' && !data.requiem) return false; data.form = f === 'requiem' ? 'requiem' : 'normal'; save(); return true; },
@@ -929,7 +928,7 @@ G.VFX = (function () {
    Geometria estática é juntada por material para gastar poucas draw calls. */
 window.G = window.G || {};
 G.World = (function () {
-  const LIMIT = 56, WILD = -122; // WILD: borda norte da Mata Selvagem
+  const LIMIT = 56, WILD = -190; // WILD: borda norte da Mata Selvagem
   const boxes = [];   // {minX,maxX,minZ,maxZ}
   const circles = []; // {x,z,r}
   const batches = new Map();
@@ -1273,6 +1272,7 @@ G.World = (function () {
     flat(170, 170, asphalt, 0, 0, 0);
     const wild = new THREE.MeshLambertMaterial({ map: noise('#4f6b38', 0.16, 24, 16) });
     G.gfx.surface(wild, 'grass', 3, 24, 0.95);
+    wild.map = forestFloor('#57743c', ['#3f5a2c', '#6c8c46', '#7f9e52', '#6b5f38']);
     flat(170, 100, wild, 0, 0.02, -106);
     // quatro quarteirões elevados (calçadas); ruas em cruz com 8 m
     [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
@@ -1406,9 +1406,80 @@ G.World = (function () {
       else if (i % 4 === 1) add(new THREE.IcosahedronGeometry(0.45 + rnd() * 0.4, 0), moss, x, 0.25, z, rnd() * 3, false);
       else if (i % 4 === 2) pine(x, z); else tree(x, z, false);
     }
-    for (let x = -56; x <= 56; x += 6.5) pine(x, -124);
+    for (let x = -56; x <= 56; x += 6.5) if (Math.abs(x) > 8) pine(x, -124); // passagem para a floresta fechada
     [-57, 57].forEach((x) => { for (let z = -62; z > -122; z -= 7) (z % 2 ? pine(x, z) : tree(x, z, false)); });
   }
+
+  /* Floresta fechada: continuação da Mata ao norte, com chão mais escuro e o acampamento */
+  function forestFloor(base, blobs) {
+    return canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = base; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 260; i++) {
+        c.fillStyle = blobs[(rndTex() * blobs.length) | 0]; c.globalAlpha = 0.35 + rndTex() * 0.35;
+        const x = rndTex() * w, y = rndTex() * h; c.beginPath(); c.ellipse(x, y, 4 + rndTex() * 14, 3 + rndTex() * 9, rndTex() * 3.14, 0, 6.3); c.fill();
+      }
+      for (let i = 0; i < 2200; i++) { // risquinhos de capim
+        c.strokeStyle = blobs[(rndTex() * blobs.length) | 0]; c.globalAlpha = 0.9;
+        const x = rndTex() * w, y = rndTex() * h; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rndTex() * 4 - 2, y - 2 - rndTex() * 5); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }, 16, 11);
+  }
+  const campClear = (x, z) => (Math.abs(x) < 4 && z > -145) || (Math.abs(x + 24) < 15 && Math.abs(z + 160) < 14) || (x > -14 && x < 4 && Math.abs(z + 145) < 2.6);
+  function darkForest() {
+    const r = local(7, 911);
+    flat(170, 80, new THREE.MeshLambertMaterial({ map: forestFloor('#223620', ['#142414', '#2c4624', '#37552a', '#2a2a18']) }), 0, 0.028, -162);
+    const dirt = mat('#5f4a34');
+    flat(5, 22, dirt, 0, 0.04, -134); flat(16, 4, dirt, -6, 0.041, -145);
+    add(new THREE.CircleGeometry(13, 32).rotateX(-Math.PI / 2), dirt, -24, 0.044, -159, 0, false);
+    /* portal de cipós na entrada */
+    const wood = mat('#3f2c20');
+    [-4.2, 4.2].forEach((x) => { cyl(0.28, 0.4, 6.4, 7, wood, x, 3.2, -124); circles.push({ x, z: -124, r: 0.45 }); });
+    box(10, 0.4, 0.45, wood, 0, 6.4, -124); sign('森の奥 BOSQUE', '#243a22', 4.6, 0, 5.65, -123.7, 0);
+    const step = G.gfx.high ? 5.8 : 7.4;
+    for (let x = -52; x <= 52; x += step) for (let z = -130; z >= -186; z -= step) {
+      const px = x + (r() - 0.5) * 4, pz = z + (r() - 0.5) * 4;
+      if (campClear(px, pz) || Math.hypot(px - 27, pz + 168) < 13) continue;
+      if (r() < 0.7) pine(px, pz); else tree(px, pz, false);
+    }
+    for (let x = -56; x <= 56; x += 5.5) pine(x, -192);
+    [-57, 57].forEach((x) => { for (let z = -130; z > -190; z -= 5.5) pine(x, z); });
+    const F = floraMats(), stem = mat('#d8cbb0'), caps = [mat('#c8362f'), mat('#d98a2a'), mat('#8a5adc', { emissive: '#3a1c7a' })];
+    for (let i = 0; i < 90; i++) { // moitas e cogumelos
+      const x = -54 + r() * 108, z = -127 - r() * 60;
+      if (campClear(x, z)) continue;
+      if (i % 3) add(rough(new THREE.IcosahedronGeometry(0.4 + r() * 0.35, 1), 0.35), F.green[i % 2], x, 0.22, z, r() * 3, false);
+      else for (let n = 0; n < 3; n++) { const a = x + (r() - 0.5), b = z + (r() - 0.5), h = 0.16 + r() * 0.2; cyl(0.04, 0.06, h, 5, stem, a, h / 2, b); add(new THREE.ConeGeometry(0.16 + r() * 0.07, 0.14, 8), caps[(i + n) % 3], a, h + 0.06, b, 0, false); }
+    }
+  }
+  /* a caverna fica dentro de uma montanha, com cristais, tochas e cogumelos na entrada */
+  function mountain() {
+    const r = local(DOOR.x, DOOR.z), X = DOOR.x, Z = DOOR.z;
+    const rocks = [mat('#6f6690'), mat('#5c5578'), mat('#8a7a72')], cap = mat('#5f8044');
+    const peak = (x, y, z, s, sy, m) => add(rough(new THREE.IcosahedronGeometry(s, 0), 0.25).scale(1, sy, 1), m, x, y, z, r() * 3);
+    [[-7, 2, -7, 4.6, 1.2], [7, 2, -7, 4.6, 1.25], [0, 4, -9, 6, 1.35], [-4, 7, -9, 3.6, 1.3], [4, 6.4, -10, 3.8, 1.2], [-9.5, 1, -3, 2.8, 1], [9.5, 1, -3, 2.8, 1], [-6, 1, -2, 2.4, 1.1], [6, 1, -2, 2.4, 1.1], [0, 5.6, -4.5, 2.6, 0.9]]
+      .forEach(([x, y, z, s, sy], i) => {
+        peak(X + x, y, Z + z, s, sy, rocks[i % 3]);
+        if (y > 1.5) add(rough(new THREE.IcosahedronGeometry(s * 0.6, 0), 0.25).scale(1, 0.3, 1), cap, X + x, y + s * sy * 0.82, Z + z + 0.3, r() * 3);
+      });
+    solid(X - 8, Z - 6, 9, 9); solid(X + 8, Z - 6, 9, 9); solid(X, Z - 9, 10, 8);
+    const ice = mat('#8fe6ff', { emissive: '#3aa8e0' }), blue = mat('#3f7fd8', { emissive: '#163a80' }), post = mat('#8d8390'), flame = mat('#ffd27a', { emissive: '#ff8a1a' });
+    [[-4.6, 1.2, 1], [4.8, 1.0, 0.8], [-6.4, 0.4, 0.7]].forEach(([x, z, k]) => {
+      for (let n = 0; n < 4; n++) { const h = (0.7 + r() * 1.3) * k; add(new THREE.OctahedronGeometry(0.28 * k, 0).scale(1, h * 2.2, 1), n % 2 ? ice : blue, X + x + (r() - 0.5) * 1.1, h * 0.55, Z + z + (r() - 0.5) * 0.8, r() * 3); }
+      halos.push(['rgba(110,210,255,.7)', 2.4 * k, X + x, 1, Z + z + 0.3]);
+      circles.push({ x: X + x, z: Z + z, r: 0.7 * k });
+    });
+    [[-2.3, 2.6], [2.3, 2.6]].forEach(([x, z]) => {
+      cyl(0.16, 0.24, 1.2, 7, post, X + x, 0.6, Z + z); cyl(0.3, 0.2, 0.2, 7, post, X + x, 1.3, Z + z);
+      add(new THREE.OctahedronGeometry(0.2, 0).scale(1, 1.6, 1), flame, X + x, 1.65, Z + z, 0, false);
+      halos.push(['rgba(255,170,70,.9)', 1.8, X + x, 1.65, Z + z]); circles.push({ x: X + x, z: Z + z, r: 0.28 });
+    });
+    const red = mat('#c8362f'), white = mat('#e8e0d0');
+    [[-3.6, 3], [3.8, 2.8], [6.2, 0.8], [-7.4, 2.4], [7.6, -0.2]].forEach(([x, z], i) => {
+      cyl(0.07, 0.1, 0.34, 6, white, X + x, 0.17, Z + z); add(new THREE.ConeGeometry(0.3, 0.24, 9), i % 2 ? red : caps2(), X + x, 0.43, Z + z, 0, false);
+    });
+  }
+  const caps2 = () => mat('#d98a2a');
 
   /* Base da máfia (clã Kurokage): pátio murado no canto sudoeste; muros baixos não puxam a câmera */
   const BASE = { minX: -46, maxX: -8, minZ: 45.5, maxZ: 56 };
@@ -1458,7 +1529,7 @@ G.World = (function () {
     add(new THREE.PlaneGeometry(2.8, 2.9), black, DOOR.x, 1.45, DOOR.z - 0.35, 0, false);
     [-1.5, 1.5].forEach((x) => { add(new THREE.OctahedronGeometry(0.28, 0), glow, DOOR.x + x, 0.55, DOOR.z + 1.1, 0); halos.push(['rgba(150,255,60,.8)', 1.6, DOOR.x + x, 0.6, DOOR.z + 1.1]); });
     stone(0.5, moss, DOOR.x - 1.2, 4.5, DOOR.z - 0.4); stone(0.4, moss, DOOR.x + 1.6, 4.1, DOOR.z - 0.2);
-    sign('洞窟 CAVERNA', '#3a2f22', 3.2, DOOR.x, 3.35, DOOR.z + 0.9, 0);
+    sign('洞窟 CAVERNA', '#3a2f22', 3.2, DOOR.x, 3.35, DOOR.z + 2.3, 0);
     solid(DOOR.x - 2.7, DOOR.z - 1.6, 2.4, 3.4); solid(DOOR.x + 2.7, DOOR.z - 1.6, 2.4, 3.4); solid(DOOR.x, DOOR.z - 3, 3.2, 4);
     // interior
     const { x: cx, z: cz, w, d } = CAVE;
@@ -1560,6 +1631,7 @@ G.World = (function () {
     clusters(9.5, 28.5, 9.5, 28.5, 30, 0.15, praca);
     GARDENS.forEach(([x, z, w, d], i) => clusters(x - w / 2 + 0.2, x + w / 2 - 0.2, z - d / 2 + 0.2, z + d / 2 - 0.2, i ? 2 : 26, 0.152, i ? null : (a, b) => inPond(a, b) || Math.hypot(a - 13, b - 50) < 0.5 || Math.hypot(a - 23.5, b - 51.5) < 0.5));
     clusters(-55, 55, -120, -60, 90, 0.02, mata);
+    clusters(-55, 55, -186, -126, 150, 0.03, campClear);
     const stemGeo = plantGeo(stem, col), headGeo = plantGeo(head);
     const green = new THREE.InstancedMesh(stemGeo, windy(new THREE.MeshLambertMaterial({ vertexColors: true })), spots.length);
     const petals = new THREE.InstancedMesh(headGeo, windy(new THREE.MeshLambertMaterial({ emissive: '#101010' })), spots.length);
@@ -1607,22 +1679,33 @@ G.World = (function () {
     scatter(9.3, 28.7, 9.3, 28.7, 0.48 * dense, 0.15, praca);
     GARDENS.forEach(([x, z, w, d]) => scatter(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0.45 * dense, 0.152, inPond));
     [-54.8, 54.8].forEach((x) => scatter(x - 0.9, x + 0.9, -55, x < 0 ? 44 : 55, 0.55 * dense, 0.14, (a, b) => Math.abs(b) < 4.4));
-    scatter(-55, 55, -121, -60, 0.88 * dense, 0.02, mata);
-    const mesh = new THREE.InstancedMesh(geo, material, spots.length);
+    scatter(-55, 55, -121, -60, 0.66 * dense, 0.02, mata);
+    scatter(-55, 55, -188, -122, 0.72 * dense, 0.03, campClear);
+    /* um bloco por região: o que está fora da tela ou longe não é desenhado */
+    const chunks = {};
+    spots.forEach((p) => { const k = Math.floor(p[0] / 24) + ',' + Math.floor(p[2] / 24); (chunks[k] || (chunks[k] = [])).push(p); });
     const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
-    spots.forEach(([x, y, z], i) => {
-      const s = 0.75 + rnd() * 0.65;
-      m.makeRotationY(rnd() * 6.28); m.scale(size.set(s, s, s)); m.setPosition(x, y, z);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c.setHSL(0.2 + rnd() * 0.1, 0.25, 0.72 + rnd() * 0.2));
+    Object.keys(chunks).forEach((k) => {
+      const list = chunks[k], ij = k.split(','), cx = (+ij[0] + 0.5) * 24, cz = (+ij[1] + 0.5) * 24;
+      const g = new THREE.BufferGeometry();
+      ['position', 'color', 'normal'].forEach((a) => g.setAttribute(a, geo.getAttribute(a)));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0.3, cz), 18.5);
+      const mesh = new THREE.InstancedMesh(g, material, list.length);
+      list.forEach(([x, y, z], i) => {
+        const wild = z < -58, deep = z < -122, s = (wild ? 1.15 : 0.75) + rnd() * (wild ? 0.85 : 0.65);
+        m.makeRotationY(rnd() * 6.28); m.scale(size.set(s, s, s)); m.setPosition(x, y, z);
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, c.setHSL(0.2 + rnd() * 0.1, 0.25, (deep ? 0.22 : 0.72) + rnd() * 0.16));
+      });
+      mesh.receiveShadow = true; scene.add(mesh); blocks.push({ mesh, x: cx, z: cz });
     });
-    mesh.frustumCulled = false; mesh.receiveShadow = true;
-    scene.add(mesh);
     return spots.length;
   }
+  const blocks = [];
   let grassCount = 0, flowerCount = 0;
   function update(dt, player) {
     wind.uTime.value += dt;
+    blocks.forEach((b) => { b.mesh.visible = Math.hypot(b.x - player.x, b.z - player.z) < 75; });
     waterTime.value += dt;
     moveDrops();
     if (wind.uPlayer.value) wind.uPlayer.value.copy(player);
@@ -1679,6 +1762,7 @@ G.World = (function () {
     });
     vending(-7, -9.5, '#c8362f', 1); vending(-7, -8.3, '#e8e6e0', 1); vending(7, -20.5, '#2f62a8', -1);
     streetLife();
+    darkForest(); mountain();
     // muros no limite da área
     const wall = mat('#8d8078'), L = LIMIT + 0.5;
     [-30, 30].forEach((p) => {
@@ -1772,6 +1856,7 @@ G.Atmosphere = function (scene, renderer) {
   const AREAS = {
     city: { fog: col('#dc9673'), near: 44, far: 128, mid: col('#a0688c'), top: col('#1f2459'), hemiSky: col('#a9b8ff'), hemiGround: col('#7d5446'), hemi: 0.6, sunColor: col('#ffb874'), sun: 1.22, fill: 0.26 },
     forest: { fog: col('#b3a57c'), near: 30, far: 108, mid: col('#8a8f94'), top: col('#1f3560'), hemiSky: col('#b9dccb'), hemiGround: col('#4c5a34'), hemi: 0.64, sunColor: col('#ffd08c'), sun: 1.12, fill: 0.2 },
+    deep: { fog: col('#4d6152'), near: 22, far: 86, mid: col('#455a66'), top: col('#122038'), hemiSky: col('#8fc4c0'), hemiGround: col('#22321f'), hemi: 0.52, sunColor: col('#d9e4a8'), sun: 0.8, fill: 0.2 },
     mafia: { fog: col('#c27266'), near: 36, far: 112, mid: col('#8c4a6e'), top: col('#1b1a46'), hemiSky: col('#a6a4f0'), hemiGround: col('#73343a'), hemi: 0.56, sunColor: col('#ff9466'), sun: 1.15, fill: 0.3 },
     cave: { fog: col('#0f0d13'), near: 14, far: 48, mid: col('#0f0d13'), top: col('#07060a'), hemiSky: col('#9fb0d8'), hemiGround: col('#33462a'), hemi: 0.74, sunColor: col('#c9d6ff'), sun: 0.4, fill: 0.16 }
   };
@@ -1787,6 +1872,8 @@ G.Atmosphere = function (scene, renderer) {
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function regionAt(p) {
     if (p.z > 100) return mix(goal, AREAS.cave, AREAS.cave, 0);
+    const deep = smooth(-112, -134, p.z);
+    if (deep > 0) return mix(goal, AREAS.forest, AREAS.deep, deep);
     const forest = smooth(-50, -68, p.z);
     if (forest > 0) return mix(goal, AREAS.city, AREAS.forest, forest);
     mix(goal, AREAS.city, AREAS.mafia, smooth(38, 48, p.z) * smooth(0, -10, p.x));
@@ -4207,9 +4294,25 @@ G.DUALITY_SKILLS = [
   { name: 'Twin Pierce', label: 'PIERCE', cd: 7 },
   { name: 'Rotation Trap', label: 'TRAP', cd: 11 }
 ];
+G.DUALITY_ACT2 = [
+  { name: 'Ground Seeker', label: 'SEEKER', cd: 4 },
+  { name: 'Spiral Nails', label: 'SPIRAL', cd: 6 },
+  { name: 'Underground Burst', label: 'SUB', cd: 8 },
+  { name: 'Rotation Field', label: 'FIELD', cd: 13 }
+];
 G.Duality = function (api) {
-  const { scene, player, ui, near, damage, ring } = api;
-  const V = G.VFX, S = G.Store, me = G.dualityModel(1), BLUE = '#35c8ff', PINK = '#ff5fae';
+  const { scene, player, ui, ring } = api;
+  const ACT = G.Store.data.duality.act >= 2 ? 2 : 1, SKILLS = ACT === 2 ? G.DUALITY_ACT2 : G.DUALITY_SKILLS;
+  /* os bonecos de treino também são alvos das unhas */
+  const near = (range) => {
+    const p = player.root.position;
+    return api.near(range).concat(api.camp.dummies.filter((d) => Math.hypot(d.g.position.x - p.x, d.g.position.z - p.z) < range));
+  };
+  const damage = (e, dmg, knock, from, quiet) => {
+    if (!e.dummy) return api.damage(e, dmg, knock, from, quiet);
+    if (!quiet) api.camp.hit(e, ui);
+  };
+  const V = G.VFX, S = G.Store, me = G.dualityModel(ACT), BLUE = '#35c8ff', PINK = '#ff5fae';
   const pp = () => player.root.position;
   me.root.scale.setScalar(0.62); me.root.position.set(pp().x, pp().y + 0.9, pp().z); scene.add(me.root);
   const cds = [0, 0, 0, 0], timers = [], nails = [], traps = [];
@@ -4233,36 +4336,55 @@ G.Duality = function (api) {
     const m = new THREE.Mesh(nailGeo, mats[color]);
     m.position.set(p.x + Math.sin(yaw) * 0.6 + Math.cos(yaw) * side * 0.3, p.y + 1.15, p.z + Math.cos(yaw) * 0.6 - Math.sin(yaw) * side * 0.3);
     m.scale.setScalar(big); scene.add(m);
-    nails.push({ m, yaw, target: o.pierce ? null : a.e, color, dmg: o.dmg, pierce: o.pierce, knock: o.knock || 0.2, speed: o.speed || 22, life: 0.8, hit: [], big });
+    if (o.ground) m.position.y = G.World.groundY(m.position.x, m.position.z) + 0.15;
+    nails.push({ m, yaw, target: o.pierce ? null : a.e, color, dmg: o.dmg, pierce: o.pierce, knock: o.knock || 0.2, speed: o.speed || 22, life: o.life || 0.8, hit: [], big, ground: o.ground, spiral: o.spiral, age: 0, base: m.position.clone() });
     V.flash(m.position.x, m.position.y, m.position.z, color, 1.1 * big);
     G.sfx('swing');
   }
-  function trap() {
+  /* a unha entra no chão e volta por baixo do alvo */
+  function burst(base) {
+    const a = aim(13), p = pp();
+    const x = a.e ? a.e.g.position.x : p.x + Math.sin(a.yaw) * 4, z = a.e ? a.e.g.position.z : p.z + Math.cos(a.yaw) * 4;
+    const target = a.e, y = G.World.groundY(x, z);
+    V.burst(p.x + Math.sin(a.yaw), p.y + 0.2, p.z + Math.cos(a.yaw), PINK, 14, 4, 0.18); G.sfx('swing');
+    ring(x, z, PINK, 1.8);
+    later(0.5, () => {
+      const q = target && target.dead <= 0 ? target.g.position : { x, z };
+      V.column(q.x, y, q.z, PINK, 1, 4, 0.5); V.burst(q.x, y + 0.6, q.z, BLUE, 26, 8, 0.24); V.shock(q.x, y + 0.1, q.z, PINK, 2.4, 0.4); V.shake(0.2); G.sfx('stomp');
+      near(40).filter((e) => dist(e, q.x, q.z) < 1.9).forEach((e) => damage(e, base * 2.8, 2, { x: q.x, y, z: q.z + 0.1 }));
+    });
+  }
+  function trap(field) {
     const a = aim(11), p = pp();
     const x = a.e ? a.e.g.position.x : p.x + Math.sin(a.yaw) * 4, z = a.e ? a.e.g.position.z : p.z + Math.cos(a.yaw) * 4;
-    const y = G.World.groundY(x, z) + 0.07, R = 2.6, g = new THREE.Group();
+    const y = G.World.groundY(x, z) + 0.07, R = field ? 3.8 : 2.6, g = new THREE.Group();
     g.position.set(x, y, z);
     [[R, BLUE], [R * 0.68, PINK], [R * 0.36, BLUE]].forEach(([r, c]) => {
       const o = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 6, 40, Math.PI * 1.6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }));
       g.add(o);
     });
     const nail = new THREE.Mesh(nailGeo, mats[PINK]); nail.rotation.x = Math.PI / 2; nail.position.y = 0.2; nail.scale.setScalar(1.4); g.add(nail);
-    scene.add(g); traps.push({ g, x, z, r: R, life: 5, tick: 0.2, nail });
+    scene.add(g); traps.push({ g, x, z, r: R, life: field ? 6.5 : 5, tick: 0.2, nail, slow: field });
     V.flash(x, y + 0.4, z, PINK, 2.4); ring(x, z, BLUE, R); G.sfx('summon');
   }
   function useSkill(i) {
-    const k = G.DUALITY_SKILLS[i];
+    const k = SKILLS[i];
     if (cds[i] > 0) return ui.toast('Habilidade recarregando');
     cds[i] = k.cd; ui.toast(k.name + '!');
     const base = power();
-    if (i === 0) { shoot(BLUE, -1, { dmg: base * 1.1 }); shoot(PINK, 1, { dmg: base * 1.1 }); }
+    if (ACT === 2) {
+      if (i === 0) shoot(BLUE, 1, { dmg: base * 2.2, ground: true, speed: 13, life: 2.2, big: 1.5, knock: 0.8 });
+      else if (i === 1) for (let n = 0; n < 5; n++) shoot(n % 2 ? PINK : BLUE, 0, { dmg: base * 0.75, speed: 20, spiral: n * 1.2566 + 0.001 });
+      else if (i === 2) burst(base);
+      else trap(true);
+    } else if (i === 0) { shoot(BLUE, -1, { dmg: base * 1.1 }); shoot(PINK, 1, { dmg: base * 1.1 }); }
     else if (i === 1) for (let n = 0; n < 3; n++) later(n * 0.14, () => shoot(n % 2 ? PINK : BLUE, n % 2 ? 1 : -1, { dmg: base * 0.9, speed: 26 }));
     else if (i === 2) {
       const p = pp();
       aim(14);
       V.charge(p.x, p.y + 1.2, p.z, 'cromatico');
       later(0.35, () => { shoot(PINK, 0, { dmg: base * 2.8, pierce: true, knock: 1.2, speed: 30, big: 2.3 }); V.shake(0.18); });
-    } else trap();
+    } else trap(false);
   }
   function dropNail(i) { scene.remove(nails[i].m); nails.splice(i, 1); }
   function dropTrap(i) { const o = traps[i]; scene.remove(o.g); o.g.children.forEach((c) => { if (c !== o.nail) { c.geometry.dispose(); c.material.dispose(); } }); traps.splice(i, 1); }
@@ -4277,18 +4399,25 @@ G.Duality = function (api) {
         const want = Math.atan2(n.target.g.position.x - p.x, n.target.g.position.z - p.z);
         n.yaw += Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)) * Math.min(1, dt * 10);
       }
+      n.age += dt;
+      if (n.spiral) p.copy(n.base); // a espiral gira em volta do caminho reto
       const steps = 3; let gone = n.life <= 0;
       for (let s = 0; s < steps && !gone; s++) { // passos curtos para não atravessar sem acertar
         p.x += Math.sin(n.yaw) * n.speed * dt / steps; p.z += Math.cos(n.yaw) * n.speed * dt / steps;
         const list = near(40);
         for (let j = 0; j < list.length; j++) {
           const e = list[j];
-          if (n.hit.indexOf(e) >= 0 || dist(e, p.x, p.z) > 0.55 * n.big + e.T.scale * 0.4 || Math.abs(p.y - 1 - e.g.position.y) > 2) continue;
+          if (n.hit.indexOf(e) >= 0 || dist(e, p.x, p.z) > 0.55 * n.big + e.T.scale * 0.4 + (n.spiral ? 0.35 : 0) || (!n.ground && Math.abs(p.y - 1 - e.g.position.y) > 2)) continue;
           n.hit.push(e); damage(e, n.dmg, n.knock, { x: p.x - Math.sin(n.yaw), y: p.y, z: p.z - Math.cos(n.yaw) });
           V.burst(p.x, p.y, p.z, n.color, 10, 4, 0.18);
           if (!n.pierce) { gone = true; break; }
         }
       }
+      if (n.spiral) {
+        n.base.copy(p);
+        const w = n.spiral + n.age * 15, k = Math.min(1, n.age * 5) * 0.5;
+        p.x += Math.cos(n.yaw) * Math.cos(w) * k; p.z -= Math.sin(n.yaw) * Math.cos(w) * k; p.y += Math.sin(w) * k;
+      } else if (n.ground) { p.y = G.World.groundY(p.x, p.z) + 0.15; V.dust(p.x, p.y - 0.1, p.z, 1); }
       n.m.rotation.y = n.yaw; n.m.rotation.z += dt * 18; // a rotação das unhas
       V.spawn(p.x, p.y, p.z, { color: n.color, size: 0.3 * n.big, life: 0.18 });
       if (gone) dropNail(i);
@@ -4298,7 +4427,7 @@ G.Duality = function (api) {
       o.g.children.forEach((c, n) => { if (c !== o.nail) c.rotation.y += dt * (n % 2 ? -7 : 5); });
       if (o.tick <= 0) {
         o.tick = 0.6;
-        near(40).filter((e) => dist(e, o.x, o.z) < o.r).forEach((e) => { damage(e, power() * 0.4, 0, o.g.position, 2); V.burst(e.g.position.x, e.g.position.y + 0.5, e.g.position.z, BLUE, 5, 2.5, 0.14); });
+        near(40).filter((e) => dist(e, o.x, o.z) < o.r).forEach((e) => { damage(e, power() * 0.4, 0, o.g.position, 2); if (o.slow && !e.dummy) e.slow = Math.max(e.slow || 0, 1); V.burst(e.g.position.x, e.g.position.y + 0.5, e.g.position.z, BLUE, 5, 2.5, 0.14); });
       }
       if (Math.random() < dt * 20) { const a = Math.random() * 6.28, r = Math.random() * o.r; V.spawn(o.x + Math.cos(a) * r, o.g.position.y, o.z + Math.sin(a) * r, { color: Math.random() < 0.5 ? BLUE : PINK, size: 0.16, vy: 1.8, life: 0.4 }); }
       if (o.life <= 0) dropTrap(i);
@@ -4308,14 +4437,14 @@ G.Duality = function (api) {
     const x = p.x + Math.cos(r) * 0.75 - Math.sin(r) * 0.2, z = p.z - Math.sin(r) * 0.75 - Math.cos(r) * 0.2;
     const q = Math.min(1, dt * 9);
     if (Math.hypot(x - m.x, z - m.z) > 10) { m.x = x; m.z = z; } else { m.x += (x - m.x) * q; m.z += (z - m.z) * q; }
-    m.y += (p.y + 0.72 - m.y) * q; me.root.rotation.y = r;
+    m.y += (p.y + (ACT === 2 ? 0.78 : 0.72) - m.y) * q; me.root.rotation.y = r;
     me.root.scale.setScalar(0.62 * (0.3 + 0.7 * grow));
     me.pose(t);
   }
   return {
     skill: useSkill, update,
     get group() { return me.root; },
-    get bar() { return G.DUALITY_SKILLS.map((k, i) => ({ label: k.label, cd: cds[i], lock: 0 })); },
+    get bar() { return SKILLS.map((k, i) => ({ label: k.label, cd: cds[i], lock: 0 })); },
     dispose() {
       while (nails.length) dropNail(0);
       while (traps.length) dropTrap(0);
@@ -5203,6 +5332,89 @@ G.ArrowUse = function (scene, player, rarity, onStep) {
 };
 </script>
 <script>
+/* Acampamento na floresta fechada: Mestre Júlio Ventura e os três bonecos de treino (ACT 2). */
+window.G = window.G || {};
+G.CAMP = { x: -24, z: -158, npc: { x: -24, z: -151.5 }, goal: 20 };
+G.Camp = function (scene) {
+  const C = G.CAMP, S = G.Store, root = new THREE.Group(); scene.add(root);
+  const mats = {};
+  const M = (c, e) => mats[c + (e || '')] || (mats[c + (e || '')] = new THREE.MeshLambertMaterial({ color: c, emissive: e || '#000000', side: THREE.DoubleSide, flatShading: true }));
+  const add = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); p.add(o); return o; };
+  const box = (p, w, h, d, c, x, y, z) => add(p, new THREE.BoxGeometry(w, h, d), M(c), x, y, z);
+  const cyl = (p, a, b, h, c, x, y, z, n) => add(p, new THREE.CylinderGeometry(a, b, h, n || 8), M(c), x, y, z);
+  /* barracas */
+  [[-32, -153, '#2f3f7a'], [-34, -164, '#7a2f45'], [-16, -153, '#7a2f45'], [-14, -166, '#2f3f7a']].forEach(([x, z, c]) => {
+    cyl(root, 2, 2.1, 1.5, c, x, 0.75, z, 10);
+    add(root, new THREE.ConeGeometry(2.45, 1.8, 10), M(c), x, 2.4, z);
+    cyl(root, 2.18, 2.18, 0.22, '#d8c9a6', x, 1.55, z, 10);
+    cyl(root, 0.05, 0.05, 0.9, '#5d4334', x, 3.6, z);
+    box(root, 0.55, 0.3, 0.03, '#c9a44a', x + 0.3, 3.85, z);
+    const a = Math.atan2(C.x - x, C.z - z), door = box(root, 0.9, 1.25, 0.08, '#171018', x + Math.sin(a) * 2.04, 0.62, z + Math.cos(a) * 2.04);
+    door.rotation.y = a;
+    G.World.solid(x, z, 3.4, 3.4, true);
+  });
+  /* alvos pendurados */
+  [[-31, -169], [-17, -171]].forEach(([x, z]) => {
+    [-0.8, 0.8].forEach((o) => box(root, 0.18, 2.8, 0.18, '#4a3526', x + o, 1.4, z));
+    box(root, 2.1, 0.16, 0.22, '#4a3526', x, 2.8, z);
+    [[0.6, '#e8e0cc'], [0.45, '#222026'], [0.3, '#e8e0cc'], [0.14, '#b8342c']].forEach(([r, c], i) => add(root, new THREE.CylinderGeometry(r, r, 0.08 + i * 0.015, 18).rotateX(Math.PI / 2), M(c), x, 1.9, z));
+    G.World.solid(x, z, 2, 0.4, true);
+  });
+  /* fogueira com troncos para sentar */
+  for (let i = 0; i < 9; i++) { const a = i * 0.698; add(root, new THREE.IcosahedronGeometry(0.22, 0), M('#6f6a66'), C.x + Math.cos(a) * 0.8, 0.12, C.z + 2 + Math.sin(a) * 0.8); }
+  [0, 2.1, 4.2].forEach((a) => { const l = cyl(root, 0.09, 0.09, 1, '#5d4334', C.x, 0.2, C.z + 2); l.rotation.set(0, a, 1.4); });
+  const fire = [['#ff7a14', 0.32, 0.8], ['#ffd34d', 0.18, 0.55]].map(([c, r, h]) => add(root, new THREE.ConeGeometry(r, h, 7), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9 }), C.x, 0.2 + h / 2, C.z + 2));
+  G.World.solid(C.x, C.z + 2, 1.4, 1.4, true);
+  [[-2.2, 0], [2.2, 0]].forEach(([o]) => { add(root, new THREE.CylinderGeometry(0.26, 0.26, 1.5, 8).rotateX(Math.PI / 2), M('#6a4a32'), C.x + o, 0.26, C.z + 2); G.World.solid(C.x + o, C.z + 2, 0.5, 1.5, true); });
+  /* três bonecos de treino */
+  const dummies = [[-30, -163], [-24, -167], [-18, -163]].map(([x, z]) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    const body = new THREE.Group(); g.add(body);
+    cyl(body, 0.1, 0.14, 0.8, '#5d4334', 0, 0.4, 0);
+    cyl(body, 0.3, 0.36, 0.8, '#c9a262', 0, 1.15, 0, 10);
+    cyl(body, 0.37, 0.37, 0.09, '#6a4a32', 0, 0.9, 0, 10);
+    add(body, new THREE.IcosahedronGeometry(0.25, 1), M('#d8b97c'), 0, 1.78, 0);
+    box(body, 1.25, 0.12, 0.12, '#5d4334', 0, 1.38, 0);
+    [[0.2, '#b8342c'], [0.12, '#f1e7cc'], [0.05, '#b8342c']].forEach(([r, c], i) => add(body, new THREE.CylinderGeometry(r, r, 0.03 + i * 0.012, 14).rotateX(Math.PI / 2), M(c), 0, 1.18, 0.34));
+    G.World.solid(x, z, 0.6, 0.6, true);
+    return { dummy: true, g, body, T: { scale: 1 }, dead: 0, shake: 0 };
+  });
+  /* Mestre Júlio Ventura: chapéu com óculos, cabelo loiro, sobretudo claro e cachecol */
+  const j = G.makeHuman({ coat: '#dccba6', pants: '#7a6044', extra: '#6a4426', skin: '#e0ac86', hat: 'chapeu', hair: '#e8c25a' });
+  j.g.position.set(C.npc.x, 0, C.npc.z); root.add(j.g);
+  [-0.09, 0.09].forEach((x) => { add(j.head, new THREE.TorusGeometry(0.052, 0.018, 6, 14), M('#d9a93f', '#3a2a08'), x, 0.22, 0.2); });
+  [[-0.2, -0.04, 0], [0.2, -0.04, 0], [-0.17, -0.14, -0.1], [0.17, -0.14, -0.1], [0, -0.1, -0.19]].forEach(([x, y, z]) => box(j.head, 0.09, 0.28, 0.12, '#e8c25a', x, y, z));
+  add(j.torso, new THREE.TorusGeometry(0.17, 0.07, 6, 14).rotateX(Math.PI / 2), M('#27285a'), 0, 0.64, 0);
+  add(j.body, new THREE.CylinderGeometry(0.28, 0.42, 0.75, 12, 1, true, 0.55, Math.PI * 2 - 1.1), M('#dccba6'), 0, 0.6, 0);
+  box(j.torso, 0.5, 0.07, 0.4, '#e8e2d4', 0, 0.06, 0);
+  box(j.torso, 0.11, 0.08, 0.03, '#d9a93f', 0, 0.06, 0.21);
+  G.World.solid(C.npc.x, C.npc.z, 0.6, 0.6, true);
+
+  let t = 0;
+  return {
+    dummies,
+    near: (p) => Math.hypot(p.x - C.npc.x, p.z - C.npc.z) < 3,
+    /* acerto de uma unha num boneco; só conta com o treino aceito */
+    hit(d, ui) {
+      d.shake = 0.35;
+      const q = S.data.duality.quest;
+      if (!q.on || q.hits >= C.goal) return;
+      q.hits++; S.save();
+      ui.toast(q.hits >= C.goal ? 'Treino concluído! Fale com o Mestre Júlio.' : 'Acertos ' + q.hits + '/' + C.goal);
+    },
+    update(dt, p) {
+      root.visible = p.z < -60 && p.z > -260;
+      if (!root.visible) return;
+      t += dt;
+      dummies.forEach((d) => { d.shake = Math.max(0, d.shake - dt); d.body.rotation.x = -Math.sin(d.shake * 34) * d.shake * 0.5; });
+      fire.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 11 + i * 2) * 0.2; f.rotation.y = t * 2; });
+      if (Math.hypot(p.x - C.npc.x, p.z - C.npc.z) < 8) j.g.rotation.y = Math.atan2(p.x - C.npc.x, p.z - C.npc.z);
+      j.torso.rotation.x = Math.sin(t * 1.7) * 0.025;
+    }
+  };
+};
+</script>
+<script>
 /* Vida, inimigos "Sombra", moedas no chão, companheiro espiritual e habilidades. */
 window.G = window.G || {};
 G.Combat = function (scene, player, ui) {
@@ -5243,6 +5455,7 @@ G.Combat = function (scene, player, ui) {
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.05, 0.42, 8), markMat); bar.position.y = 0.22; mark.add(bar);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), markMat); dot.position.y = -0.12; mark.add(dot);
   scene.add(mark);
+  const camp = G.Camp(scene);
   let hp = S.stats().hp, t = 0, income = 0, spirit = null, spiritId = null, out = false, rex = null;
   const timers = [];
   const later = (s, fn) => timers.push({ s, fn });
@@ -5560,7 +5773,7 @@ G.Combat = function (scene, player, ui) {
     else if (id === 'raro') sal = G.Salamyr({ scene, player, ui, near, damage: damageEnemy, ring, poison, shield: (s) => { shieldT = s; } });
     else if (id === 'epico') fer = G.Ferrum({ scene, player, ui, near, damage: damageEnemy, ring, shield: (s) => { shieldT = s; } });
     else if (id === 'aeon') aeon = G.Aeon({ scene, player, ui, near, damage: damageEnemy, ring, requiem: req });
-    else if (id === 'cromatico') dual = G.Duality({ scene, player, ui, near, damage: damageEnemy, ring });
+    else if (id === 'cromatico') dual = G.Duality({ scene, player, ui, near, damage: damageEnemy, ring, camp });
     else if (id === 'death') death = G.Death12({ scene, player, ui, near, damage: damageEnemy, ring,
       heal: (n) => { const got = Math.min(n, maxHp() - hp); hp += got; ui.floating(player.root.position, '+' + Math.round(got), '#7dff9a'); },
       bonus: (n) => { if (n > bonusHp) hp += n - bonusHp; bonusHp = n; hp = Math.min(hp, maxHp()); } });
@@ -5646,10 +5859,12 @@ G.Combat = function (scene, player, ui) {
       const p = player.root.position;
       if (Math.hypot(p.x - NPC.x, p.z - NPC.z) < 3.2) return 'aiko';
       if (shop.near(p)) return 'shop';
+      if (camp.near(p)) return 'julius';
       return Math.hypot(p.x - SCI.x, p.z - SCI.z) < 3 ? 'sci' : null;
     },
     update(dt) {
       t += dt; special = Math.max(0, special - dt);
+      camp.update(dt, player.root.position);
       const p = player.root.position, st = S.stats();
       player.spdMult = st.spd;
       income += dt; if (income >= 6) { income = 0; S.coins(25); }
@@ -6200,7 +6415,7 @@ G.UI = function (hooks) {
     btn(content, 'VOLTAR AO JOGO', close);
   }
   let who = 'aiko';
-  $('btn-talk').addEventListener('click', () => { hooks.open(); if (who === 'sci') scientist(); else if (who === 'shop') shop(); else talk(); });
+  $('btn-talk').addEventListener('click', () => { hooks.open(); if (who === 'sci') scientist(); else if (who === 'shop') shop(); else if (who === 'julius') julius(); else talk(); });
 
   /* Stand Evolution: escolhe o ACT do Duality; os bloqueados viram silhueta */
   function evolution() {
@@ -6216,17 +6431,34 @@ G.UI = function (hooks) {
       if (act === 4) el(c, 'small', null, '🔒 5ª habilidade');
       btn(c, on ? 'EM USO ✓' : open ? 'EQUIPAR' : 'BLOQUEADO', () => { if (S.setAct(act)) { hooks.changed(); evolution(); } }, on ? 'primary' : '', on || !open);
     });
-    el(content, 'p', 'note', 'ACT 1: Dual Shot, Nail Burst, Twin Pierce e Rotation Trap. Os outros ACTs serão liberados por missões nas próximas updates.');
+    el(content, 'p', 'note', d.unlocked < 2 ? 'ACT 2: Mastery 20 no Duality e o treino do Mestre Júlio, no bosque ao norte da Mata.' : 'ACT 3 e ACT 4 chegam nas próximas updates.');
     btn(content, 'VOLTAR AO JOGO', close);
     menu.scrollTop = y;
   }
-  $('btn-evo').addEventListener('click', () => { hooks.open(); evolution(); });
+  /* Mestre Júlio: treino do ACT 2 */
+  function julius() {
+    const d = S.data.duality, q = d.quest, m = S.mastery('cromatico'), goal = G.CAMP.goal;
+    screen('MESTRE JÚLIO VENTURA');
+    const say = (text) => el(content, 'p', 'note', text);
+    if (S.data.slots[S.data.active] !== 'cromatico') say('A rotação só responde a quem carrega o Duality. Volte com ele em uso.');
+    else if (d.unlocked >= 2) say('Você já domina o ACT 2. O próximo passo está além desta floresta... em breve.');
+    else if (q.on && q.hits >= goal) {
+      say('Vinte acertos. A sua rotação amadureceu.');
+      btn(content, 'DESBLOQUEAR ACT 2', () => { if (!S.unlockAct2()) return; hooks.changed(); G.sfx('chroma'); close(); api.toast('DUALITY ACT 2 desbloqueado!'); }, 'primary');
+    } else if (q.on) say('Acerte os bonecos com os disparos do Duality: ' + q.hits + '/' + goal + '.');
+    else if (m.lv < 20) say('Ainda é cedo. Volte com Mastery 20 no Duality (você está em ' + m.lv + ').');
+    else {
+      say('Quer aprender a fazer a rotação correr pelo chão? Acerte os meus bonecos ' + goal + ' vezes. Só vale o disparo que acertar.');
+      btn(content, 'ACEITAR TREINO', () => { S.startTraining(); julius(); }, 'primary');
+    }
+    btn(content, 'VOLTAR AO JOGO', close);
+  }
   $('btn-menu').addEventListener('click', () => { hooks.open(); home(); });
   $('btn-revive').addEventListener('click', () => { $('defeat').hidden = true; hooks.revive(); });
 
   const floats = [];
   const api = {
-    reveal, held, inventory() { hooks.open(); inventory(); },
+    reveal, held, evolution() { hooks.open(); evolution(); }, inventory() { hooks.open(); inventory(); },
     toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; toastTimer = 1.8; },
     fade(text) {
       const f = $('fade'); f.textContent = text; f.hidden = false; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
@@ -6255,7 +6487,6 @@ G.UI = function (hooks) {
         const text = k ? String(S.data.items[k]) : '';
         if (c.textContent !== text) c.textContent = text;
       });
-      $('btn-evo').hidden = S.data.slots[S.data.active] !== 'cromatico';
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
       sp.style.opacity = combat.hasSpirit && combat.cooldown <= 0 ? 1 : 0.5;
@@ -6270,6 +6501,8 @@ G.UI = function (hooks) {
         if (b.textContent !== text) b.textContent = text;
         b.style.opacity = k.lock || k.cd > 0 ? 0.45 : 1;
       }
+      // Duality: o botão especial vira o da Stand Evolution, sem nível nem recarga
+      if (S.data.slots[S.data.active] === 'cromatico') { sp.textContent = 'EVOLUIR'; sp.style.opacity = 1; sp.style.visibility = 'visible'; }
       if (rex) { const i = rex.morphInfo; sp.textContent = i.lock ? '🔒 M15' : i.label; sp.style.opacity = i.lock || i.cd > 0 ? 0.45 : 1; }
       const hitBtn = $('btn-punch'), label = rex || sal || fer || death || aeon ? 'M1' : 'SOCO';
       if (hitBtn.textContent !== label) hitBtn.textContent = label;
@@ -6435,7 +6668,7 @@ G.UI = function (hooks) {
       move.z = -input.x * s + input.y * c;
       const tapped = input.tap; input.tap = false;
       input.actions.splice(0).forEach((a) => {
-        if (a.indexOf('hot:') === 0) { const kind = G.Store.data.bar[+a.slice(4)]; if (kind) toggle(kind); else ui.inventory(); } else if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else combat[a]();
+        if (a.indexOf('hot:') === 0) { const kind = G.Store.data.bar[+a.slice(4)]; if (kind) toggle(kind); else ui.inventory(); } else if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else if (a === 'special' && G.Store.data.slots[G.Store.data.active] === 'cromatico') ui.evolution(); else combat[a]();
       });
       player.guarding = input.guard;
       player.face = input.lock ? cam.yaw + Math.PI : null; // shift lock
