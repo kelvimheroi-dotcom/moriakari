@@ -282,7 +282,7 @@ small.cat{display:block;margin:8px 0 2px;color:#ffd23e;font-weight:800}
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.8: Duality ACT 2, bosque e caverna na montanha</p>
+  <p class="tag">Versão 3.9: Duality atira unhas com a mão</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Flechas: na loja da rua, em frente ao nascimento<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
@@ -4316,7 +4316,7 @@ G.Duality = function (api) {
   const pp = () => player.root.position;
   me.root.scale.setScalar(0.62); me.root.position.set(pp().x, pp().y + 0.9, pp().z); scene.add(me.root);
   const cds = [0, 0, 0, 0], timers = [], nails = [], traps = [];
-  let t = 0, grow = 0;
+  let t = 0, grow = 0, ammo = 4, reload = 0, gap = 0, idle = 0, hand = 1;
   const power = () => S.stats().str + S.data.level * 0.4 + 6;
   const later = (s, fn) => timers.push({ s, fn });
   const dist = (e, x, z) => Math.hypot(e.g.position.x - x, e.g.position.z - z);
@@ -4330,11 +4330,16 @@ G.Duality = function (api) {
     if (player.face === null) player.root.rotation.y = yaw;
     return { e, yaw };
   }
-  /* uma unha: sai da mão, segue um pouco o alvo; pierce atravessa quem estiver no caminho */
+  /* ergue o braço e a unha sai da ponta da mão logo depois */
   function shoot(color, side, o) {
+    const a = aim(14);
+    player.shoot(side, a.yaw, o.pose || 0.34, o.big);
+    later(0.1, () => fire(color, side, o));
+  }
+  function fire(color, side, o) {
     const p = pp(), a = aim(14), yaw = a.yaw, big = o.big || 1;
     const m = new THREE.Mesh(nailGeo, mats[color]);
-    m.position.set(p.x + Math.sin(yaw) * 0.6 + Math.cos(yaw) * side * 0.3, p.y + 1.15, p.z + Math.cos(yaw) * 0.6 - Math.sin(yaw) * side * 0.3);
+    m.position.set(p.x + Math.sin(yaw) * 0.72 + Math.cos(yaw) * side * 0.36, p.y + 1.33, p.z + Math.cos(yaw) * 0.72 - Math.sin(yaw) * side * 0.36);
     m.scale.setScalar(big); scene.add(m);
     if (o.ground) m.position.y = G.World.groundY(m.position.x, m.position.z) + 0.15;
     nails.push({ m, yaw, target: o.pierce ? null : a.e, color, dmg: o.dmg, pierce: o.pierce, knock: o.knock || 0.2, speed: o.speed || 22, life: o.life || 0.8, hit: [], big, ground: o.ground, spiral: o.spiral, age: 0, base: m.position.clone() });
@@ -4344,6 +4349,7 @@ G.Duality = function (api) {
   /* a unha entra no chão e volta por baixo do alvo */
   function burst(base) {
     const a = aim(13), p = pp();
+    player.shoot(1, a.yaw, 0.55, 1.4);
     const x = a.e ? a.e.g.position.x : p.x + Math.sin(a.yaw) * 4, z = a.e ? a.e.g.position.z : p.z + Math.cos(a.yaw) * 4;
     const target = a.e, y = G.World.groundY(x, z);
     V.burst(p.x + Math.sin(a.yaw), p.y + 0.2, p.z + Math.cos(a.yaw), PINK, 14, 4, 0.18); G.sfx('swing');
@@ -4356,6 +4362,7 @@ G.Duality = function (api) {
   }
   function trap(field) {
     const a = aim(11), p = pp();
+    player.shoot(1, a.yaw, 0.5, 1.2);
     const x = a.e ? a.e.g.position.x : p.x + Math.sin(a.yaw) * 4, z = a.e ? a.e.g.position.z : p.z + Math.cos(a.yaw) * 4;
     const y = G.World.groundY(x, z) + 0.07, R = field ? 3.8 : 2.6, g = new THREE.Group();
     g.position.set(x, y, z);
@@ -4367,6 +4374,13 @@ G.Duality = function (api) {
     scene.add(g); traps.push({ g, x, z, r: R, life: field ? 6.5 : 5, tick: 0.2, nail, slow: field });
     V.flash(x, y + 0.4, z, PINK, 2.4); ring(x, z, BLUE, R); G.sfx('summon');
   }
+  /* M1 dos ACTs 1, 2 e 3: quatro unhas e depois 3 s de recarga */
+  function m1() {
+    if (reload > 0 || gap > 0) return;
+    gap = 0.3; idle = 0; hand = -hand;
+    shoot(hand > 0 ? BLUE : PINK, hand, { dmg: power(), speed: 26 });
+    if (--ammo <= 0) reload = 3;
+  }
   function useSkill(i) {
     const k = SKILLS[i];
     if (cds[i] > 0) return ui.toast('Habilidade recarregando');
@@ -4374,22 +4388,24 @@ G.Duality = function (api) {
     const base = power();
     if (ACT === 2) {
       if (i === 0) shoot(BLUE, 1, { dmg: base * 2.2, ground: true, speed: 13, life: 2.2, big: 1.5, knock: 0.8 });
-      else if (i === 1) for (let n = 0; n < 5; n++) shoot(n % 2 ? PINK : BLUE, 0, { dmg: base * 0.75, speed: 20, spiral: n * 1.2566 + 0.001 });
+      else if (i === 1) for (let n = 0; n < 5; n++) shoot(n % 2 ? PINK : BLUE, 1, { dmg: base * 0.75, speed: 20, spiral: n * 1.2566 + 0.001 });
       else if (i === 2) burst(base);
       else trap(true);
-    } else if (i === 0) { shoot(BLUE, -1, { dmg: base * 1.1 }); shoot(PINK, 1, { dmg: base * 1.1 }); }
+    } else if (i === 0) { shoot(BLUE, -1, { dmg: base * 1.1 }); shoot(PINK, 1, { dmg: base * 1.1 }); player.shoot(0, aim(14).yaw, 0.45, 1.3); }
     else if (i === 1) for (let n = 0; n < 3; n++) later(n * 0.14, () => shoot(n % 2 ? PINK : BLUE, n % 2 ? 1 : -1, { dmg: base * 0.9, speed: 26 }));
     else if (i === 2) {
       const p = pp();
-      aim(14);
+      player.shoot(1, aim(14).yaw, 0.5); // mira antes de soltar a unha grande
       V.charge(p.x, p.y + 1.2, p.z, 'cromatico');
-      later(0.35, () => { shoot(PINK, 0, { dmg: base * 2.8, pierce: true, knock: 1.2, speed: 30, big: 2.3 }); V.shake(0.18); });
+      later(0.3, () => { shoot(PINK, 1, { dmg: base * 2.8, pierce: true, knock: 1.2, speed: 30, big: 2.3, pose: 0.5 }); V.shake(0.18); });
     } else trap(false);
   }
   function dropNail(i) { scene.remove(nails[i].m); nails.splice(i, 1); }
   function dropTrap(i) { const o = traps[i]; scene.remove(o.g); o.g.children.forEach((c) => { if (c !== o.nail) { c.geometry.dispose(); c.material.dispose(); } }); traps.splice(i, 1); }
   function update(dt) {
     t += dt; grow = Math.min(1, grow + dt * 3);
+    gap = Math.max(0, gap - dt); idle += dt;
+    if (reload > 0) { reload -= dt; if (reload <= 0) { reload = 0; ammo = 4; } } else if (idle > 3) ammo = 4; // parou de atirar: volta a ter 4
     for (let i = 0; i < 4; i++) cds[i] = Math.max(0, cds[i] - dt);
     for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]; q.s -= dt; if (q.s <= 0) { timers.splice(i, 1); q.fn(); } }
     for (let i = nails.length - 1; i >= 0; i--) {
@@ -4442,7 +4458,8 @@ G.Duality = function (api) {
     me.pose(t);
   }
   return {
-    skill: useSkill, update,
+    skill: useSkill, update, m1,
+    get m1Info() { return { ammo, cd: reload }; },
     get group() { return me.root; },
     get bar() { return SKILLS.map((k, i) => ({ label: k.label, cd: cds[i], lock: 0 })); },
     dispose() {
@@ -4829,7 +4846,7 @@ G.Player = function (scene) {
 
   const P = { hipL: 0, hipR: 0, knL: 0, knR: 0, shL: 0, shR: 0, shzL: -0.08, shzR: 0.08, elL: -0.15, elR: -0.15, tx: 0, ty: 0, y: 0 };
   const pose = Object.assign({}, P);
-  let speed = 0, phase = 0, t = 0, vy = 0, air = 0, grounded = true, land = 0, punch = null, combo = 0, comboT = 0, hurt = 0;
+  let speed = 0, phase = 0, t = 0, vy = 0, air = 0, grounded = true, land = 0, punch = null, combo = 0, comboT = 0, hurt = 0, gun = null;
   root.position.set(1.5, 0, 10);
   root.rotation.y = Math.PI;
   /* tecido: mola simples que joga o pano para trás ao correr/pular e para o lado ao virar */
@@ -4871,7 +4888,7 @@ G.Player = function (scene) {
       if (this.stunT <= 0) this.chain = 0;
       const add = Math.max(0, d - Math.max(0, this.stunT));
       if (this.chain + add > 1.2) return;
-      this.chain += add; this.stunT = Math.max(this.stunT, d); this.stunMax = this.stunT; this.dashT = 0; punch = null;
+      this.chain += add; this.stunT = Math.max(this.stunT, d); this.stunMax = this.stunT; this.dashT = 0; punch = null; gun = null;
     },
     dash(mx, mz) {
       if (this.locked || this.dashCd > 0 || this.stunT > 0) return;
@@ -4891,6 +4908,8 @@ G.Player = function (scene) {
       punch = { kind: combo, t: 0, len: combo === 2 ? 0.55 : 0.32 };
       return { power: combo === 2 ? 1.8 : 1, range: combo === 2 ? 2.2 : 1.8, len: punch.len, side: combo };
     },
+    /* pose de atirar com a mão: side 1 ou -1 escolhe o braço, 0 usa os dois */
+    shoot(side, yaw, dur, big) { gun = { side, yaw, t: 0, len: dur || 0.34, big: big || 1 }; },
     flinch(big) { hurt = big ? 0.45 : 0.25; },
     reset() { this.dashT = 0; this.stunT = 0; this.immune = 0; this.chain = 0; root.position.set(1.5, 0, 10); root.rotation.y = Math.PI; vy = 0; air = 0; grounded = true; punch = null; },
     look: null,
@@ -4921,7 +4940,7 @@ G.Player = function (scene) {
     update(dt, move, running) {
       if (this.stunT > 0) { this.stunT -= dt; if (this.stunT <= 0) this.immune = 1.2; } else this.immune = Math.max(0, this.immune - dt);
       const mag = this.locked || this.stunT > 0 ? 0 : Math.min(1, Math.hypot(move.x, move.z));
-      const slow = this.guarding ? 0.35 : punch ? 0.3 : 1;
+      const slow = this.guarding ? 0.35 : punch ? 0.3 : gun ? 0.55 : 1;
       const target = mag * (running ? RUN : WALK) * slow * this.spdMult;
       speed += (target - speed) * Math.min(1, dt * 10);
       const p = root.position, ox = p.x, oz = p.z;
@@ -4980,6 +4999,17 @@ G.Player = function (scene) {
         q.tx += punch.kind < 2 ? 0.15 * a : 0;
         if (punch.t >= punch.len) punch = null;
       }
+      if (gun) { // braço esticado apontando, com o coice do disparo no começo
+        gun.t += dt;
+        const k = gun.t / gun.len, kick = k < 0.28 ? 0 : Math.sin(Math.min(1, (k - 0.28) / 0.5) * Math.PI) * gun.big;
+        const x = -1.55 - 0.32 * kick, el = -0.06 - 0.4 * kick, right = gun.side >= 0, left = gun.side <= 0;
+        if (right) Object.assign(q, { shR: x, elR: el, shzR: -0.08 });
+        if (left) Object.assign(q, { shL: x, elL: el, shzL: 0.08 });
+        if (gun.side) { q.ty = -0.32 * gun.side; if (right) Object.assign(q, { shL: -0.45, elL: -1.3 }); else Object.assign(q, { shR: -0.45, elR: -1.3 }); }
+        q.tx += 0.06 - 0.16 * kick;
+        if (!this.locked) root.rotation.y += Math.atan2(Math.sin(gun.yaw - root.rotation.y), Math.cos(gun.yaw - root.rotation.y)) * Math.min(1, dt * 30);
+        if (gun.t >= gun.len) gun = null;
+      }
       if (this.holding && grounded && !punch && !this.guarding) Object.assign(q, { shR: -0.5 + q.shR * 0.15, elR: -1.15, shzR: 0.16 });
       if (this.cast !== null) { // ergue a flecha e leva ao peito; depois abre os braços com a luz
         const k = this.cast;
@@ -4990,7 +5020,7 @@ G.Player = function (scene) {
       if (hurt > 0) q.tx -= hurt * 1.4;
       if (this.stunT > 0) Object.assign(q, { tx: -0.35 * Math.min(1, this.stunT / this.stunMax) - 0.05, ty: Math.sin(t * 22) * 0.12, shL: 0.45, shR: 0.3, shzL: -0.45, shzR: 0.45, elL: -0.5, elR: -0.6, hipL: -0.2, hipR: 0.25, knL: 0.45, knR: 0.35, y: -0.08 });
       if (this.override && this.stunT <= 0) this.override(q);
-      const rate = Math.min(1, dt * (punch || this.override ? 30 : 16));
+      const rate = Math.min(1, dt * (punch || gun || this.override ? 30 : 16));
       for (const key in pose) pose[key] += (q[key] - pose[key]) * rate;
       legs[0].hip.rotation.x = pose.hipL; legs[1].hip.rotation.x = pose.hipR;
       legs[0].knee.rotation.x = pose.knL; legs[1].knee.rotation.x = pose.knR;
@@ -5835,6 +5865,7 @@ G.Combat = function (scene, player, ui) {
       if (sal) return sal.m1();
       if (fer) return fer.m1();
       if (aeon) return aeon.m1();
+      if (dual) return dual.m1();
       if (death) return death.m1();
       if (rex) { G.sfx('swing'); return rex.m1(); }
       const hit = player.punch(); if (!hit) return;
@@ -6504,7 +6535,8 @@ G.UI = function (hooks) {
       // Duality: o botão especial vira o da Stand Evolution, sem nível nem recarga
       if (S.data.slots[S.data.active] === 'cromatico') { sp.textContent = 'EVOLUIR'; sp.style.opacity = 1; sp.style.visibility = 'visible'; }
       if (rex) { const i = rex.morphInfo; sp.textContent = i.lock ? '🔒 M15' : i.label; sp.style.opacity = i.lock || i.cd > 0 ? 0.45 : 1; }
-      const hitBtn = $('btn-punch'), label = rex || sal || fer || death || aeon ? 'M1' : 'SOCO';
+      const hitBtn = $('btn-punch'), gun = dual && dual.m1Info, label = gun ? (gun.cd > 0 ? Math.ceil(gun.cd) + 's' : 'M1 ' + gun.ammo) : rex || sal || fer || death || aeon ? 'M1' : 'SOCO';
+      hitBtn.style.opacity = gun && gun.cd > 0 ? 0.45 : 1;
       if (hitBtn.textContent !== label) hitBtn.textContent = label;
       const rexSlot = S.data.slots[S.data.active] === 'mitico';
       const sum = $('btn-summon'), sumText = rexSlot ? (rex ? 'VOLTAR' : 'VIRAR DINO') : 'INVOCAR';
