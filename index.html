@@ -222,6 +222,17 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 .good i{width:88px;height:88px;background:center/contain no-repeat}
 .good button{width:100%;margin:0;padding:10px 4px;font-size:13px}
 .lock-note{display:block;width:100%;color:#ffd23e;font-size:11px;text-align:center}
+
+#btn-evo{position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 108px);pointer-events:auto;min-height:0;width:auto;margin:0;padding:8px 12px;border-radius:12px;border:1.5px solid #ff8ac4;background:linear-gradient(90deg,#1f7fc4e6,#c2407fe6);color:#fff;font:800 11px -apple-system,system-ui,sans-serif}
+#btn-evo[hidden]{display:none}
+.good.act{position:relative;border-color:#ff5fae;background:radial-gradient(circle at 50% 35%,#5a2a6ccc,#171229f2 70%)}
+.good.act i{width:110px;height:125px}
+.good.act.shut{border-color:#ffffff33}
+.good.act.shut i{filter:brightness(0) opacity(.8)}
+.good.act em{position:absolute;left:0;right:0;top:64px;font-style:normal;font-size:34px;text-shadow:0 0 10px #000}
+small.cat{display:block;margin:8px 0 2px;color:#ffd23e;font-weight:800}
+.acts.wear{flex-wrap:wrap}
+.acts.wear button{flex:1 0 30%;font-size:12px;padding:9px 4px;margin:0}
 </style>
 </head>
 <body>
@@ -241,6 +252,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
     <button id="btn-punch" type="button">SOCO</button>
   </div>
   <button id="btn-dash" type="button">DASH</button>
+  <button id="btn-evo" type="button" hidden>STAND EVOLUTION</button>
   <div id="skills" hidden><button id="btn-skill0" type="button">GARRA</button><button id="btn-skill1" type="button">COMETAS</button><button id="btn-skill2" type="button">RAJADA</button><button id="btn-skill3" type="button" hidden></button></div>
   <div id="mastery" hidden><span id="mastery-text"></span><div><i id="mastery-fill"></i></div><div id="shards" hidden><i id="shard-fill"></i></div></div>
   <div id="mission" hidden></div>
@@ -273,7 +285,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.6: ruas e prédios com mais detalhe</p>
+  <p class="tag">Versão 3.7: Duality ACT 1 e modelos novos</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Flechas: na loja da rua, em frente ao nascimento<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
@@ -406,7 +418,7 @@ G.Store = (function () {
     return STANDS.map((s) => ({ id: s.id, chance: RARITY.find((r) => r.id === s.rarity).chance / STANDS.filter((x) => x.rarity === s.rarity).length, mut: null }));
   };
   const SPIN = 2500, LUCKY_SPIN = 3100, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal', wardrobe: { camisa: false, calca: false, chapeu: false }, bar: [null, null, null] };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal', wardrobe: { camisa: false, calca: false, chapeu: false }, bar: [null, null, null], duality: { act: 1, unlocked: 1 } };
   const ITEMS = { flecha: { name: 'Flecha Dourada', price: SPIN, lucky: false }, dourada: { name: 'Flecha da Sorte', price: LUCKY_SPIN, lucky: true } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -415,6 +427,7 @@ G.Store = (function () {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
 
   data.items = Object.assign({ flecha: 0, dourada: 0 }, data.items);
+  data.duality = Object.assign({ act: 1, unlocked: 1 }, data.duality);
   data.bar = [0, 1, 2].map((i) => { const k = data.bar && data.bar[i]; return (k === 'flecha' || k === 'dourada') && data.items[k] > 0 ? k : null; });
   data.wardrobe = Object.assign({ camisa: false, calca: false, chapeu: false }, data.wardrobe);
   // quem ainda tinha o giro grátis ganha uma Flecha no lugar
@@ -480,6 +493,8 @@ G.Store = (function () {
       data.bar[i] = kind; save(); return true;
     },
     unequipItem(kind) { const i = data.bar.indexOf(kind); if (i >= 0) { data.bar[i] = null; save(); } },
+    /* ACTs do Duality: só os liberados podem ser equipados */
+    setAct(n) { if (n < 1 || n > data.duality.unlocked) return false; data.duality.act = n; save(); return true; },
     unlockRequiem() { data.requiem = true; save(); },
     requiemOn: () => !!data.requiem && data.form === 'requiem',
     setForm(f) { if (f === 'requiem' && !data.requiem) return false; data.form = f === 'requiem' ? 'requiem' : 'normal'; save(); return true; },
@@ -4025,6 +4040,314 @@ G.death12Scythe = function () {
 })();
 </script>
 <script>
+/* DUALITY, modelado a partir da folha dos quatro ACTs (arte do jogador e do amigo):
+   armadura rosa em blocos, juntas vinho, placas creme e estrelas azuis. */
+window.G = window.G || {};
+G.dualityModel = function (act) {
+  const M = (c, g) => new THREE.MeshPhongMaterial({ color: c, emissive: c, emissiveIntensity: g, shininess: 35, specular: '#2a1420', flatShading: true });
+  const pink = M('#e4538f', 0.2), light = M('#f0719f', 0.2), dark = M('#8f2a63', 0.16), cream = M('#efbd9c', 0.14), ink = M('#2a0b22', 0.08);
+  const cyan = new THREE.MeshBasicMaterial({ color: '#6ff6ff' });
+  const root = new THREE.Group(), body = new THREE.Group(), fig = new THREE.Group(); root.add(body); body.add(fig);
+  const add = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); p.add(o); return o; };
+  const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); p.add(g); return g; };
+  /* bloco chanfrado; top/bot = largura do topo e da base em relação ao meio */
+  const block = (p, w, h, d, m, x, y, z, top, bot) => {
+    const c = Math.min(w, h, d) * 0.2, sh = new THREE.Shape(), hw = w / 2 - c, hh = h / 2 - c;
+    sh.moveTo(-hw, -h / 2 + c * 0.2); sh.lineTo(hw, -h / 2 + c * 0.2); sh.lineTo(w / 2 - c, -hh); sh.lineTo(w / 2 - c, hh); sh.lineTo(hw, h / 2 - c * 0.2); sh.lineTo(-hw, h / 2 - c * 0.2); sh.lineTo(-w / 2 + c, hh); sh.lineTo(-w / 2 + c, -hh); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: d - c * 2, bevelEnabled: true, bevelSize: c, bevelThickness: c, bevelSegments: 1 });
+    geo.translate(0, 0, -(d - c * 2) / 2);
+    const v = geo.attributes.position;
+    for (let i = 0; i < v.count; i++) { const k = v.getY(i) / (h / 2), s = k > 0 ? 1 + ((top || 1) - 1) * Math.min(1, k) : 1 + ((bot || 1) - 1) * Math.min(1, -k); v.setX(i, v.getX(i) * s); }
+    geo.computeVertexNormals();
+    return add(p, geo, m, x, y, z);
+  };
+  const plate = (p, pts, d, m, x, y, z) => {
+    const sh = new THREE.Shape(); pts.forEach((q, i) => sh[i ? 'lineTo' : 'moveTo'](q[0], q[1]));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.015, bevelSegments: 1 });
+    geo.translate(0, 0, -d / 2); return add(p, geo, m, x, y, z);
+  };
+  const mir = (pts, s) => pts.map((v) => [v[0] * s, v[1]]);
+  const star = (p, r, x, y, z, ry) => { const k = r * 0.25; const o = plate(p, [[0, r * 1.35], [k, k], [r, 0], [k, -k], [0, -r * 1.35], [-k, -k], [-r, 0], [-k, k]], 0.014, cyan, x, y, z); o.rotation.y = ry || 0; return o; };
+  const ears = [], spin = [];
+  /* pernas, quadril, tronco e braços; cada ACT muda as medidas */
+  function frame(c) {
+    [-1, 1].forEach((s) => {
+      const x = s * c.stance;
+      block(fig, c.foot, 0.1, c.foot * 1.5, pink, x * 1.12, 0.09, 0.045);
+      block(fig, c.foot * 1.04, 0.045, c.foot * 1.56, cream, x * 1.12, 0.025, 0.045);
+      block(fig, c.shin, c.leg * 0.44, c.shin, pink, x * 1.06, 0.13 + c.leg * 0.21, 0, 0.88, 1.06);
+      star(fig, c.shin * 0.26, x * 1.06, 0.13 + c.leg * 0.18, c.shin / 2 + 0.018);
+      block(fig, c.shin * 0.8, c.leg * 0.2, c.shin * 0.5, cream, x * 1.03, 0.13 + c.leg * 0.5, c.shin * 0.42);
+      block(fig, c.shin * 0.6, c.leg * 0.24, c.shin * 0.6, dark, x, 0.13 + c.leg * 0.57, 0);
+      block(fig, c.shin * 0.92, c.leg * 0.34, c.shin * 0.92, dark, x * 0.94, 0.13 + c.leg * 0.77, 0);
+      block(fig, c.shin * 0.55, c.leg * 0.24, c.shin * 0.35, cream, x * 1.32, 0.13 + c.leg * 0.8, c.shin * 0.42);
+    });
+    const hip = 0.13 + c.leg, mid = hip + c.torso * 0.3, chest = hip + c.torso * 0.72;
+    block(fig, c.waist, 0.13, c.waist * 0.72, dark, 0, hip, 0, 1.15, 0.6);
+    block(fig, c.waist * 0.72, c.torso * 0.4, c.waist * 0.55, dark, 0, mid, 0);
+    block(fig, c.chest * 0.82, c.torso * 0.52, c.depth, pink, 0, chest, 0, 1.22, 0.78);
+    [-1, 1].forEach((s) => plate(fig, mir([[0.012, 0.01], [c.chest * 0.42, c.torso * 0.14], [c.chest * 0.36, -c.torso * 0.06], [0.012, -c.torso * 0.16]], s), 0.04, light, 0, chest + c.torso * 0.04, c.depth / 2));
+    star(fig, c.chest * 0.13, 0, chest, c.depth / 2 + 0.05);
+    star(fig, c.chest * 0.15, 0, chest, -c.depth / 2 - 0.03, Math.PI);
+    const sy = hip + c.torso * 0.86;
+    [-1, 1].forEach((s) => {
+      const x = s * c.shoulder;
+      const sh = grp(fig, x, sy, 0);
+      block(sh, c.pad, c.pad * 0.9, c.pad * 1.05, c.huge ? dark : cream, 0, 0, 0);
+      if (!c.huge) block(sh, c.pad * 0.7, c.pad * 0.62, 0.03, light, 0, 0, c.pad * 0.54);
+      block(fig, c.arm * 0.65, c.reach * 0.34, c.arm * 0.65, dark, x * 1.07, sy - c.reach * 0.27, 0);
+      const fy = sy - c.reach * 0.62;
+      block(fig, c.arm, c.reach * 0.4, c.arm * 1.08, pink, x * 1.14, fy, 0.01, 0.9, 1.08);
+      block(fig, c.arm * 1.14, c.reach * 0.12, c.arm * 1.2, cream, x * 1.15, fy - c.reach * 0.16, 0.01);
+      star(fig, c.arm * 0.22, x * 1.14 + s * (c.arm / 2 + 0.02), fy + 0.03, 0.01, s * Math.PI / 2);
+      block(fig, c.arm * 0.82, c.arm * 0.85, c.arm * 0.9, c.huge ? dark : cream, x * 1.17, fy - c.reach * 0.32, 0.015);
+    });
+    return { hip, chest, sy, neck: hip + c.torso };
+  }
+  /* olhos inclinados */
+  const eyes = (p, w, y, z, m) => [-1, 1].forEach((s) => {
+    plate(p, mir([[w * 0.12, -0.022], [w * 0.38, 0.028], [w * 0.34, -0.028]], s), 0.012, ink, 0, y, z);
+    plate(p, mir([[w * 0.16, -0.017], [w * 0.34, 0.014], [w * 0.31, -0.022]], s), 0.012, m, 0, y, z + 0.012);
+  });
+
+  if (act === 1) {
+    const f = frame({ stance: 0.11, foot: 0.15, shin: 0.13, leg: 0.4, waist: 0.22, torso: 0.36, chest: 0.34, depth: 0.22, shoulder: 0.23, pad: 0.13, arm: 0.12, reach: 0.44 });
+    const head = grp(fig, 0, f.neck + 0.2, 0);
+    block(head, 0.33, 0.37, 0.3, pink, 0, 0, 0, 0.9, 0.82);
+    block(head, 0.13, 0.2, 0.06, light, 0, 0.08, 0.15, 1.1, 0.5);
+    star(head, 0.05, 0, 0.1, 0.2);
+    eyes(head, 0.33, -0.035, 0.156, new THREE.MeshBasicMaterial({ color: '#f3f0ff' }));
+    block(head, 0.06, 0.13, 0.05, dark, 0, -0.1, 0.15, 1, 0.5);
+    /* orelhas grandes, pontudas e caídas */
+    [-1, 1].forEach((s) => {
+      const ear = grp(head, s * 0.15, 0.09, -0.01);
+      plate(ear, mir([[0, 0.06], [0.2, 0.11], [0.34, -0.06], [0.42, -0.32], [0.24, -0.15], [0.12, -0.1], [0, -0.1]], s), 0.08, pink, 0, 0, 0);
+      plate(ear, mir([[0.06, 0.03], [0.19, 0.06], [0.3, -0.08], [0.35, -0.22], [0.22, -0.09], [0.08, -0.05]], s), 0.012, dark, 0, 0, 0.062);
+      ears.push({ g: ear, s });
+    });
+    fig.position.y = 0.72;
+  }
+  if (act === 2) {
+    const f = frame({ stance: 0.16, foot: 0.2, shin: 0.18, leg: 0.6, waist: 0.3, torso: 0.52, chest: 0.48, depth: 0.28, shoulder: 0.36, pad: 0.22, arm: 0.18, reach: 0.66 });
+    const head = grp(fig, 0, f.neck + 0.17, 0);
+    add(head, new THREE.IcosahedronGeometry(0.19, 1), light).scale.set(0.98, 1.1, 1);
+    block(head, 0.08, 0.1, 0.16, pink, 0, 0.21, -0.01, 0.4, 1);
+    block(head, 0.2, 0.12, 0.08, pink, 0, -0.12, 0.13, 1.1, 0.6);
+    [-1, 1].forEach((s) => block(head, 0.07, 0.14, 0.12, pink, s * 0.2, -0.01, -0.01));
+    star(head, 0.046, 0, 0.11, 0.2);
+    eyes(head, 0.34, 0.0, 0.19, cyan);
+  }
+  if (act === 3) {
+    const f = frame({ stance: 0.18, foot: 0.2, shin: 0.18, leg: 0.76, waist: 0.3, torso: 0.6, chest: 0.52, depth: 0.28, shoulder: 0.39, pad: 0.23, arm: 0.17, reach: 0.78 });
+    const head = grp(fig, 0, f.neck + 0.19, 0);
+    block(head, 0.26, 0.34, 0.26, pink, 0, 0, 0, 0.9, 0.7);
+    plate(head, [[-0.05, 0.1], [0, 0.4], [0.045, 0.11]], 0.07, pink, 0, 0.02, 0);
+    [-1, 1].forEach((s) => {
+      plate(head, mir([[0.07, 0.1], [0.17, 0.25], [0.15, 0.04]], s), 0.06, light, 0, 0.02, 0.02);
+      plate(head, mir([[0.03, 0.12], [0.12, 0.07], [0.06, -0.15], [0.02, -0.12]], s), 0.02, cream, 0, 0, 0.135);
+      /* anéis presos à cabeça por hastes */
+      block(head, 0.34, 0.055, 0.05, dark, s * 0.28, 0.06, -0.06).rotation.z = s * 0.16;
+      const disc = grp(head, s * 0.52, 0.06, -0.05);
+      add(disc, new THREE.TorusGeometry(0.15, 0.055, 6, 14), pink);
+      add(disc, new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14).rotateX(Math.PI / 2), ink);
+      add(disc, new THREE.CylinderGeometry(0.045, 0.045, 0.1, 10).rotateX(Math.PI / 2), light);
+      spin.push(disc);
+    });
+    star(head, 0.06, 0, 0.07, 0.175);
+    eyes(head, 0.28, -0.015, 0.155, cyan);
+  }
+  if (act === 4) {
+    const f = frame({ stance: 0.24, foot: 0.3, shin: 0.27, leg: 0.74, waist: 0.46, torso: 0.72, chest: 0.76, depth: 0.42, shoulder: 0.56, pad: 0.27, arm: 0.27, reach: 0.9, huge: true });
+    [-1, 1].forEach((s) => {
+      star(fig, 0.085, s * 0.19, f.chest + 0.1, 0.275);
+      /* ombreiras enormes com aro creme e voluta */
+      const pad = grp(fig, s * 0.62, f.sy + 0.13, 0); pad.rotation.z = -s * 0.24;
+      block(pad, 0.48, 0.34, 0.5, pink, 0, 0, 0, 0.72, 1);
+      block(pad, 0.52, 0.08, 0.54, cream, s * 0.01, -0.17, 0);
+      block(pad, 0.34, 0.06, 0.52, cream, s * 0.02, 0.17, 0);
+      add(pad, new THREE.TorusGeometry(0.085, 0.022, 5, 16, Math.PI * 1.6), cream, 0, -0.01, 0.262).rotation.z = s > 0 ? 0.4 : 2.6;
+      plate(pad, mir([[0.1, 0.06], [0.23, 0.15], [0.17, -0.02]], s), 0.02, cyan, 0, 0, 0.255);
+    });
+    /* saia de placas pontudas em duas camadas */
+    [[0.33, 0.04, 0.3, 10, 0], [0.4, -0.15, 0.34, 12, 0.26]].forEach(([r, dy, len, n, off]) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + off, g = grp(fig, Math.sin(a) * r, f.hip + dy, Math.cos(a) * r * 0.74); g.rotation.order = 'YXZ'; g.rotation.set(-0.22, a, 0);
+        plate(g, [[-0.1, 0.06], [0.1, 0.06], [0.1, -len * 0.6], [0, -len], [-0.1, -len * 0.6]], 0.03, cream, 0, 0, -0.012);
+        plate(g, [[-0.085, 0.07], [0.085, 0.07], [0.08, -len * 0.54], [0, -len * 0.87], [-0.08, -len * 0.54]], 0.03, i % 2 ? pink : light, 0, 0, 0.012);
+      }
+    });
+    block(fig, 0.6, 0.1, 0.46, cream, 0, f.hip + 0.1, 0);
+    plate(fig, [[0, 0.09], [0.09, 0], [0, -0.09], [-0.09, 0]], 0.04, light, 0, f.hip + 0.1, 0.25);
+    [-1, 1].forEach((s) => plate(fig, mir([[0, -0.1], [0.24, 0.08], [0.2, 0.01], [0, -0.17]], s), 0.04, cream, 0, f.chest + 0.28, 0.23));
+    const head = grp(fig, 0, f.neck + 0.15, 0.04);
+    block(head, 0.27, 0.34, 0.28, pink, 0, 0, 0, 0.92, 0.74);
+    plate(head, [[-0.06, 0.1], [0.01, 0.42], [0.06, 0.25], [0.05, 0.11]], 0.08, light, 0, 0.02, -0.02);
+    [-1, 1].forEach((s) => {
+      plate(head, mir([[0.03, 0.08], [0.23, 0.22], [0.16, 0.06], [0.14, 0.02]], s), 0.04, cream, 0, 0.01, 0.13);
+      plate(head, mir([[0.08, -0.02], [0.14, 0.02], [0.08, -0.17], [0.015, -0.16]], s), 0.03, dark, 0, 0, 0.14);
+    });
+    plate(head, [[-0.025, 0.04], [0, 0.17], [0.025, 0.04], [0, -0.06]], 0.03, cream, 0, 0.03, 0.15);
+    eyes(head, 0.28, -0.015, 0.17, cyan);
+  }
+  function pose(t) {
+    body.position.y = Math.sin(t * 2.4) * 0.04;
+    ears.forEach((e) => { e.g.rotation.z = e.s * Math.sin(t * 2.4) * 0.07; });
+    spin.forEach((g, i) => { g.rotation.z = t * (i ? -1.4 : 1.4); });
+  }
+  return { root, pose };
+};
+</script>
+<script>
+/* Duality em jogo (ACT 1): o Stand flutua no ombro e o usuário dispara as próprias unhas. */
+window.G = window.G || {};
+G.disposeTree = function (root) { root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); };
+G.DUALITY_SKILLS = [
+  { name: 'Dual Shot', label: 'DUAL', cd: 2.5 },
+  { name: 'Nail Burst', label: 'BURST', cd: 5 },
+  { name: 'Twin Pierce', label: 'PIERCE', cd: 7 },
+  { name: 'Rotation Trap', label: 'TRAP', cd: 11 }
+];
+G.Duality = function (api) {
+  const { scene, player, ui, near, damage, ring } = api;
+  const V = G.VFX, S = G.Store, me = G.dualityModel(1), BLUE = '#35c8ff', PINK = '#ff5fae';
+  const pp = () => player.root.position;
+  me.root.scale.setScalar(0.62); me.root.position.set(pp().x, pp().y + 0.9, pp().z); scene.add(me.root);
+  const cds = [0, 0, 0, 0], timers = [], nails = [], traps = [];
+  let t = 0, grow = 0;
+  const power = () => S.stats().str + S.data.level * 0.4 + 6;
+  const later = (s, fn) => timers.push({ s, fn });
+  const dist = (e, x, z) => Math.hypot(e.g.position.x - x, e.g.position.z - z);
+  const nearest = (range) => near(range).sort((a, b) => dist(a, pp().x, pp().z) - dist(b, pp().x, pp().z))[0];
+  const nailGeo = new THREE.ConeGeometry(0.07, 0.42, 6).rotateX(Math.PI / 2);
+  const mats = { [BLUE]: new THREE.MeshBasicMaterial({ color: BLUE }), [PINK]: new THREE.MeshBasicMaterial({ color: PINK }) };
+  /* vira o jogador para o alvo (ou para a frente) e devolve o alvo e o ângulo */
+  function aim(range) {
+    const e = nearest(range), p = pp();
+    const yaw = e ? Math.atan2(e.g.position.x - p.x, e.g.position.z - p.z) : player.root.rotation.y;
+    if (player.face === null) player.root.rotation.y = yaw;
+    return { e, yaw };
+  }
+  /* uma unha: sai da mão, segue um pouco o alvo; pierce atravessa quem estiver no caminho */
+  function shoot(color, side, o) {
+    const p = pp(), a = aim(14), yaw = a.yaw, big = o.big || 1;
+    const m = new THREE.Mesh(nailGeo, mats[color]);
+    m.position.set(p.x + Math.sin(yaw) * 0.6 + Math.cos(yaw) * side * 0.3, p.y + 1.15, p.z + Math.cos(yaw) * 0.6 - Math.sin(yaw) * side * 0.3);
+    m.scale.setScalar(big); scene.add(m);
+    nails.push({ m, yaw, target: o.pierce ? null : a.e, color, dmg: o.dmg, pierce: o.pierce, knock: o.knock || 0.2, speed: o.speed || 22, life: 0.8, hit: [], big });
+    V.flash(m.position.x, m.position.y, m.position.z, color, 1.1 * big);
+    G.sfx('swing');
+  }
+  function trap() {
+    const a = aim(11), p = pp();
+    const x = a.e ? a.e.g.position.x : p.x + Math.sin(a.yaw) * 4, z = a.e ? a.e.g.position.z : p.z + Math.cos(a.yaw) * 4;
+    const y = G.World.groundY(x, z) + 0.07, R = 2.6, g = new THREE.Group();
+    g.position.set(x, y, z);
+    [[R, BLUE], [R * 0.68, PINK], [R * 0.36, BLUE]].forEach(([r, c]) => {
+      const o = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 6, 40, Math.PI * 1.6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false }));
+      g.add(o);
+    });
+    const nail = new THREE.Mesh(nailGeo, mats[PINK]); nail.rotation.x = Math.PI / 2; nail.position.y = 0.2; nail.scale.setScalar(1.4); g.add(nail);
+    scene.add(g); traps.push({ g, x, z, r: R, life: 5, tick: 0.2, nail });
+    V.flash(x, y + 0.4, z, PINK, 2.4); ring(x, z, BLUE, R); G.sfx('summon');
+  }
+  function useSkill(i) {
+    const k = G.DUALITY_SKILLS[i];
+    if (cds[i] > 0) return ui.toast('Habilidade recarregando');
+    cds[i] = k.cd; ui.toast(k.name + '!');
+    const base = power();
+    if (i === 0) { shoot(BLUE, -1, { dmg: base * 1.1 }); shoot(PINK, 1, { dmg: base * 1.1 }); }
+    else if (i === 1) for (let n = 0; n < 3; n++) later(n * 0.14, () => shoot(n % 2 ? PINK : BLUE, n % 2 ? 1 : -1, { dmg: base * 0.9, speed: 26 }));
+    else if (i === 2) {
+      const p = pp();
+      aim(14);
+      V.charge(p.x, p.y + 1.2, p.z, 'cromatico');
+      later(0.35, () => { shoot(PINK, 0, { dmg: base * 2.8, pierce: true, knock: 1.2, speed: 30, big: 2.3 }); V.shake(0.18); });
+    } else trap();
+  }
+  function dropNail(i) { scene.remove(nails[i].m); nails.splice(i, 1); }
+  function dropTrap(i) { const o = traps[i]; scene.remove(o.g); o.g.children.forEach((c) => { if (c !== o.nail) { c.geometry.dispose(); c.material.dispose(); } }); traps.splice(i, 1); }
+  function update(dt) {
+    t += dt; grow = Math.min(1, grow + dt * 3);
+    for (let i = 0; i < 4; i++) cds[i] = Math.max(0, cds[i] - dt);
+    for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]; q.s -= dt; if (q.s <= 0) { timers.splice(i, 1); q.fn(); } }
+    for (let i = nails.length - 1; i >= 0; i--) {
+      const n = nails[i], p = n.m.position;
+      n.life -= dt;
+      if (n.target && n.target.dead <= 0) {
+        const want = Math.atan2(n.target.g.position.x - p.x, n.target.g.position.z - p.z);
+        n.yaw += Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)) * Math.min(1, dt * 10);
+      }
+      const steps = 3; let gone = n.life <= 0;
+      for (let s = 0; s < steps && !gone; s++) { // passos curtos para não atravessar sem acertar
+        p.x += Math.sin(n.yaw) * n.speed * dt / steps; p.z += Math.cos(n.yaw) * n.speed * dt / steps;
+        const list = near(40);
+        for (let j = 0; j < list.length; j++) {
+          const e = list[j];
+          if (n.hit.indexOf(e) >= 0 || dist(e, p.x, p.z) > 0.55 * n.big + e.T.scale * 0.4 || Math.abs(p.y - 1 - e.g.position.y) > 2) continue;
+          n.hit.push(e); damage(e, n.dmg, n.knock, { x: p.x - Math.sin(n.yaw), y: p.y, z: p.z - Math.cos(n.yaw) });
+          V.burst(p.x, p.y, p.z, n.color, 10, 4, 0.18);
+          if (!n.pierce) { gone = true; break; }
+        }
+      }
+      n.m.rotation.y = n.yaw; n.m.rotation.z += dt * 18; // a rotação das unhas
+      V.spawn(p.x, p.y, p.z, { color: n.color, size: 0.3 * n.big, life: 0.18 });
+      if (gone) dropNail(i);
+    }
+    for (let i = traps.length - 1; i >= 0; i--) {
+      const o = traps[i]; o.life -= dt; o.tick -= dt;
+      o.g.children.forEach((c, n) => { if (c !== o.nail) c.rotation.y += dt * (n % 2 ? -7 : 5); });
+      if (o.tick <= 0) {
+        o.tick = 0.6;
+        near(40).filter((e) => dist(e, o.x, o.z) < o.r).forEach((e) => { damage(e, power() * 0.4, 0, o.g.position, 2); V.burst(e.g.position.x, e.g.position.y + 0.5, e.g.position.z, BLUE, 5, 2.5, 0.14); });
+      }
+      if (Math.random() < dt * 20) { const a = Math.random() * 6.28, r = Math.random() * o.r; V.spawn(o.x + Math.cos(a) * r, o.g.position.y, o.z + Math.sin(a) * r, { color: Math.random() < 0.5 ? BLUE : PINK, size: 0.16, vy: 1.8, life: 0.4 }); }
+      if (o.life <= 0) dropTrap(i);
+    }
+    /* flutua ao lado do ombro */
+    const p = pp(), r = player.root.rotation.y, m = me.root.position;
+    const x = p.x + Math.cos(r) * 0.75 - Math.sin(r) * 0.2, z = p.z - Math.sin(r) * 0.75 - Math.cos(r) * 0.2;
+    const q = Math.min(1, dt * 9);
+    if (Math.hypot(x - m.x, z - m.z) > 10) { m.x = x; m.z = z; } else { m.x += (x - m.x) * q; m.z += (z - m.z) * q; }
+    m.y += (p.y + 0.72 - m.y) * q; me.root.rotation.y = r;
+    me.root.scale.setScalar(0.62 * (0.3 + 0.7 * grow));
+    me.pose(t);
+  }
+  return {
+    skill: useSkill, update,
+    get group() { return me.root; },
+    get bar() { return G.DUALITY_SKILLS.map((k, i) => ({ label: k.label, cd: cds[i], lock: 0 })); },
+    dispose() {
+      while (nails.length) dropNail(0);
+      while (traps.length) dropTrap(0);
+      timers.length = 0; scene.remove(me.root); G.disposeTree(me.root);
+      nailGeo.dispose(); mats[BLUE].dispose(); mats[PINK].dispose();
+    }
+  };
+};
+
+/* fotos dos quatro ACTs para a tela Stand Evolution (desenhadas uma vez) */
+G.dualityShots = function () {
+  if (G._dshots) return G._dshots;
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  r.setSize(220, 250);
+  const shots = [1, 2, 3, 4].map((act) => {
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 220 / 250, 0.1, 40), m = G.dualityModel(act);
+    scene.add(new THREE.HemisphereLight('#ffffff', '#503050', 0.75));
+    const sun = new THREE.DirectionalLight('#fff4e8', 0.6); sun.position.set(2, 3, 4); scene.add(sun);
+    m.pose(0.4); scene.add(m.root); m.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m.root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    const d = Math.max(s.y, s.x * 1.14) / (2 * Math.tan(Math.PI / 12)) * 1.12;
+    cam.position.set(c.x, c.y, c.z + d); cam.lookAt(c);
+    r.render(scene, cam);
+    const url = r.domElement.toDataURL();
+    G.disposeTree(m.root);
+    return url;
+  });
+  r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
+  return (G._dshots = shots);
+};
+</script>
+<script>
 /* Chefes selvagens: Guardião Selvagem (fera) e Apex, o Predador Ancestral. */
 window.G = window.G || {};
 G.beasts = (function () {
@@ -4095,7 +4418,7 @@ G.SPIRITS = {
   lendario: { name: 'Tengu Trovão', special: 'Queda de Raio', desc: 'Raio forte em quem estiver perto', dmg: 17, rate: 1.0, cd: 13, color: '#ffd23e' },
   aeon: { name: 'AEON', special: 'Tempo', desc: 'Guerreiro do tempo: M1 e 4 habilidades', dmg: 15, rate: 1, color: '#5fd8ff' },
   mitico: { name: 'Ravoryx', desc: 'Predador: forma híbrida e T-Rex', special: 'Despertar Primitivo', dmg: 14, rate: 1, color: '#ff5a4f' },
-  cromatico: { name: 'Kitsune Prisma', special: 'Aurora', desc: 'Dano enorme em área e cura total', dmg: 28, rate: 0.75, cd: 20, color: '#7dfff0' }
+  cromatico: { name: 'Duality', special: 'Rotação', desc: 'Disparos de rotação com as unhas (ACT 1)', dmg: 14, rate: 1, color: '#ff5fae' }
 };
 
 G.makeSpirit = function (id) {
@@ -4124,6 +4447,12 @@ G.makeSpirit = function (id) {
     m.root.scale.setScalar(0.9); m.root.position.set(0, -1.15, 0); model.add(m.root); group.add(model);
     return { group, model, materials: m.materials, animate(t) { m.pose(t); },
       setOpacity(v) { m.materials.forEach((x) => { const base = x.userData.base === undefined ? (x.userData.base = x.opacity) : x.userData.base; x.transparent = true; x.opacity = v * base; }); }, dispose() { G.aeonDispose(m); } };
+  }
+  if (id === 'cromatico') { // prévia do Duality ACT 1
+    const m = G.dualityModel(1), group = new THREE.Group(), model = new THREE.Group();
+    m.root.scale.setScalar(1.35); m.root.position.set(0, -1.65, 0); model.add(m.root); group.add(model);
+    const materials = []; m.root.traverse((o) => { if (o.material && materials.indexOf(o.material) < 0) materials.push(o.material); });
+    return { group, model, materials, animate(t) { m.pose(t); }, setOpacity(v) { materials.forEach((x) => { x.transparent = true; x.opacity = v; }); }, dispose() { G.disposeTree(m.root); } };
   }
   if (id === 'epico') { // prévia do Ferrum na tela de revelação
     const m = G.ferrumModel(), group = new THREE.Group(), model = new THREE.Group();
@@ -4722,13 +5051,12 @@ G.Creator = function (player, onDone) {
     tabs.forEach(([key, label, list]) => {
       button(tabBar, label, key === current, () => { current = key; draw(); });
       if (key !== current) return;
-      list.forEach((v) => button(options, locked(key, v) ? '🔒 ' + v : v, choice[key] === v, () => { choice[key] = v; apply(); draw(); }, v[0] === '#' ? v : null));
-      if (list.some((v) => locked(key, v))) { const n = document.createElement('small'); n.className = 'lock-note'; n.textContent = 'Estelar: só prévia. Será prêmio da masmorra numa update futura.'; options.appendChild(n); }
+      list.filter((v) => v !== 'Estelar').forEach((v) => button(options, v, choice[key] === v, () => { choice[key] = v; apply(); draw(); }, v[0] === '#' ? v : null));
     });
   }
 
   $('btn-random').addEventListener('click', () => {
-    tabs.forEach(([k, , list]) => { const open = list.filter((v) => !locked(k, v)); choice[k] = open[(Math.random() * open.length) | 0]; });
+    tabs.forEach(([k, , list]) => { const open = list.filter((v) => v !== 'Estelar'); choice[k] = open[(Math.random() * open.length) | 0]; });
     apply(); draw();
   });
   $('btn-done').addEventListener('click', () => { tabs.forEach(([k]) => { if (locked(k, choice[k])) choice[k] = worn[k]; }); apply(); worn = Object.assign({}, choice); save(); panel.hidden = true; onDone(); });
@@ -4920,7 +5248,7 @@ G.Combat = function (scene, player, ui) {
   const later = (s, fn) => timers.push({ s, fn });
   const fxId = () => (out ? (aeon && aeon.requiem ? 'requiem' : spiritId) : 'base');
   const stunned = () => player.stunT > 0;
-  let grow = 0, strike = 0, hitT = 0, special = 0, sal = null, fer = null, aeon = null, shieldT = 0, push = null, bossSeen = false, death = null, bonusHp = 0;
+  let grow = 0, strike = 0, hitT = 0, special = 0, sal = null, fer = null, aeon = null, dual = null, shieldT = 0, push = null, bossSeen = false, death = null, bonusHp = 0;
   const maxHp = () => S.stats().hp + bonusHp;
   const effects = [], shots = [];
   const skillCd = [0, 0, 0];
@@ -5214,6 +5542,7 @@ G.Combat = function (scene, player, ui) {
     if (sal) { sal.dispose(); sal = null; shieldT = 0; }
     if (fer) { fer.dispose(); fer = null; shieldT = 0; }
     if (aeon) { aeon.dispose(); aeon = null; }
+    if (dual) { dual.dispose(); dual = null; }
     if (death) { death.dispose(); death = null; bonusHp = 0; hp = Math.min(hp, S.stats().hp); }
     if (spirit) { scene.remove(spirit.group); spirit.dispose(); spirit = null; }
     if (rex) { rex.dispose(); rex = null; hp = Math.min(hp, S.stats().hp); }
@@ -5222,7 +5551,7 @@ G.Combat = function (scene, player, ui) {
   function summon() {
     const id = S.data.slots[S.data.active];
     if (!id) return ui.toast('Você ainda não tem um stand. Use uma Flecha da loja!');
-    if (out) { const q = rex ? rex.group.position : sal ? sal.group.position : fer ? fer.group.position : aeon ? aeon.group.position : death ? player.root.position : spirit.group.position; G.VFX.summonFx(q.x, player.root.position.y, q.z, fxId(), true); G.voice('vanish', fxId()); return dismiss(); }
+    if (out) { const q = rex ? rex.group.position : sal ? sal.group.position : fer ? fer.group.position : aeon ? aeon.group.position : dual ? dual.group.position : death ? player.root.position : spirit.group.position; G.VFX.summonFx(q.x, player.root.position.y, q.z, fxId(), true); G.voice('vanish', fxId()); return dismiss(); }
     spiritId = id; out = true; grow = 0;
     if (id === 'mitico') G.sfx('transform');
     const req = id === 'aeon' && S.requiemOn(), look = req ? 'requiem' : id;
@@ -5231,6 +5560,7 @@ G.Combat = function (scene, player, ui) {
     else if (id === 'raro') sal = G.Salamyr({ scene, player, ui, near, damage: damageEnemy, ring, poison, shield: (s) => { shieldT = s; } });
     else if (id === 'epico') fer = G.Ferrum({ scene, player, ui, near, damage: damageEnemy, ring, shield: (s) => { shieldT = s; } });
     else if (id === 'aeon') aeon = G.Aeon({ scene, player, ui, near, damage: damageEnemy, ring, requiem: req });
+    else if (id === 'cromatico') dual = G.Duality({ scene, player, ui, near, damage: damageEnemy, ring });
     else if (id === 'death') death = G.Death12({ scene, player, ui, near, damage: damageEnemy, ring,
       heal: (n) => { const got = Math.min(n, maxHp() - hp); hp += got; ui.floating(player.root.position, '+' + Math.round(got), '#7dff9a'); },
       bonus: (n) => { if (n > bonusHp) hp += n - bonusHp; bonusHp = n; hp = Math.min(hp, maxHp()); } });
@@ -5241,7 +5571,7 @@ G.Combat = function (scene, player, ui) {
   function useSpecial() {
     if (!out) return ui.toast('Invoque um espírito primeiro');
     if (special > 0) return ui.toast('Habilidade recarregando');
-    if (spiritId === 'comum' || sal || fer || death || aeon) return;
+    if (spiritId === 'comum' || sal || fer || death || aeon || dual) return;
     if (rex) return rex.transform();
     const sp = G.SPIRITS[spiritId], p = player.root.position, str = S.stats().str;
     special = sp.cd; strike = 1; G.sfx('summon');
@@ -5249,22 +5579,18 @@ G.Combat = function (scene, player, ui) {
     const id = spiritId;
     const area = (range, mult, knock, fx) => { ring(p.x, p.z, sp.color, range); near(range).forEach((e) => { if (fx) fx(e); damageEnemy(e, str * mult, knock, p); }); };
     G.VFX.charge(p.x, p.y + 1.3, p.z, id); G.VFX.castFx(p, id, 3); G.voice('charge', id); G.voice('skill', id, 2);
-    if (id === 'cromatico') hp = maxHp();
     later(0.25, () => {
       G.VFX.flair(p.x, p.y + 1.4, p.z, id, true); G.VFX.scorch(p.x, p.y + 0.05, p.z, 4); G.VFX.shake(0.3);
       if (id === 'lendario') {
         area(11, 3.5, 1, (e) => { G.VFX.bolt(e.g.position.x, 0, e.g.position.z, '#ffffff', 8); G.VFX.bolt(e.g.position.x, 0, e.g.position.z, sp.color, 8); });
         for (let i = 0; i < 6; i++) G.VFX.bolt(p.x + Math.cos(i * 1.05) * 3.5, 0, p.z + Math.sin(i * 1.05) * 3.5, sp.color, 6);
-      } else {
-        area(12, 6, 3, (e) => pillar(e.g.position.x, e.g.position.z, '#7dfff0'));
-        ['#ff5d8f', '#ffd23e', '#7dfff0', '#b66bff'].forEach((c, i) => later(i * 0.07, () => { ring(p.x, p.z, c, 3 + i * 2.5); G.VFX.shock(p.x, p.y + 0.5 + i * 0.5, p.z, c, 3 + i * 1.5, 0.45); }));
       }
     });
   }
 
   function cast(i) {
     if (stunned()) return;
-    const kit = rex || sal || fer || death || aeon;
+    const kit = rex || sal || fer || death || aeon || dual;
     if (!out || (!kit && spiritId !== 'comum')) return;
     const before = kit ? kit.bar[i].cd : skillCd[i];
     if (kit) kit.skill(i); else useSkill(i);
@@ -5286,6 +5612,7 @@ G.Combat = function (scene, player, ui) {
     get sal() { return sal; },
     get fer() { return fer; },
     get aeon() { return aeon; },
+    get dual() { return dual; },
     get rex() { return rex; },
     skill0: () => cast(0), skill1: () => cast(1), skill2: () => cast(2),
     skillCd,
@@ -5461,6 +5788,7 @@ G.Combat = function (scene, player, ui) {
       if (sal) sal.update(dt);
       if (fer) fer.update(dt);
       if (aeon) aeon.update(dt);
+      if (dual) dual.update(dt);
       if (death) death.update(dt);
       if (out && spirit) {
         const sp = G.SPIRITS[spiritId], s = spirit.group.position, r = player.root.rotation.y;
@@ -5741,7 +6069,7 @@ G.UI = function (hooks) {
     });
     el(content, 'h3', null, 'Roupas');
     const pieces = [['camisa', 'top', 'Jaqueta Estelar'], ['calca', 'bottom', 'Calça Estelar'], ['chapeu', 'acc', 'Boné Estelar']].filter((p) => S.data.wardrobe[p[0]]);
-    if (!pieces.length) el(content, 'p', 'note', 'Nenhuma roupa-item ainda. O Conjunto Estelar vai sair da masmorra numa update futura.');
+    if (!pieces.length) el(content, 'p', 'note', 'Nenhuma roupa-item ainda.');
     grid = el(content, 'div', 'goods');
     pieces.forEach(([, slot, name]) => {
       const on = hooks.wearing(slot), c = el(grid, 'div', 'good');
@@ -5874,6 +6202,25 @@ G.UI = function (hooks) {
   let who = 'aiko';
   $('btn-talk').addEventListener('click', () => { hooks.open(); if (who === 'sci') scientist(); else if (who === 'shop') shop(); else talk(); });
 
+  /* Stand Evolution: escolhe o ACT do Duality; os bloqueados viram silhueta */
+  function evolution() {
+    const y = menu.scrollTop, shots = G.dualityShots(), d = S.data.duality;
+    screen('STAND EVOLUTION');
+    const grid = el(content, 'div', 'goods');
+    shots.forEach((url, i) => {
+      const act = i + 1, open = act <= d.unlocked, on = act === d.act;
+      const c = el(grid, 'div', 'good act' + (open ? '' : ' shut'));
+      el(c, 'b', null, 'DUALITY ACT ' + act);
+      const pic = el(c, 'i'); pic.style.backgroundImage = 'url(' + url + ')';
+      if (!open) el(c, 'em', null, '🔒');
+      if (act === 4) el(c, 'small', null, '🔒 5ª habilidade');
+      btn(c, on ? 'EM USO ✓' : open ? 'EQUIPAR' : 'BLOQUEADO', () => { if (S.setAct(act)) { hooks.changed(); evolution(); } }, on ? 'primary' : '', on || !open);
+    });
+    el(content, 'p', 'note', 'ACT 1: Dual Shot, Nail Burst, Twin Pierce e Rotation Trap. Os outros ACTs serão liberados por missões nas próximas updates.');
+    btn(content, 'VOLTAR AO JOGO', close);
+    menu.scrollTop = y;
+  }
+  $('btn-evo').addEventListener('click', () => { hooks.open(); evolution(); });
   $('btn-menu').addEventListener('click', () => { hooks.open(); home(); });
   $('btn-revive').addEventListener('click', () => { $('defeat').hidden = true; hooks.revive(); });
 
@@ -5908,13 +6255,14 @@ G.UI = function (hooks) {
         const text = k ? String(S.data.items[k]) : '';
         if (c.textContent !== text) c.textContent = text;
       });
+      $('btn-evo').hidden = S.data.slots[S.data.active] !== 'cromatico';
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
       sp.style.opacity = combat.hasSpirit && combat.cooldown <= 0 ? 1 : 0.5;
-      const rex = combat.rex, sal = combat.sal, fer = combat.fer, death = combat.death, aeon = combat.aeon;
-      const bar = rex ? rex.bar : sal ? sal.bar : fer ? fer.bar : aeon ? aeon.bar : death ? death.bar : combat.spiritId === 'comum' ? G.SPIRITS.comum.skills.map((k, i) => ({ label: k.label, cd: combat.skillCd[i], lock: 0 })) : null;
+      const rex = combat.rex, sal = combat.sal, fer = combat.fer, death = combat.death, aeon = combat.aeon, dual = combat.dual;
+      const bar = rex ? rex.bar : sal ? sal.bar : fer ? fer.bar : aeon ? aeon.bar : dual ? dual.bar : death ? death.bar : combat.spiritId === 'comum' ? G.SPIRITS.comum.skills.map((k, i) => ({ label: k.label, cd: combat.skillCd[i], lock: 0 })) : null;
       $('skills').hidden = !bar;
-      sp.style.visibility = combat.spiritId === 'comum' || sal || fer || death || aeon ? 'hidden' : 'visible';
+      sp.style.visibility = combat.spiritId === 'comum' || sal || fer || death || aeon || dual ? 'hidden' : 'visible';
       if (bar) for (let i = 0; i < 4; i++) {
         const b = $('btn-skill' + i), k = bar[i];
         b.hidden = !k; if (!k) continue;
@@ -6031,7 +6379,7 @@ G.UI = function (hooks) {
     customize() { hold(null); edit(); },
     unhold() { hold(null); },
     wearing: (k) => creator.wearing(k),
-    wear(k, on) { creator.wear(k, on); },
+    wear(k, v) { creator.wear(k, v); },
     changed() { combat.dismiss(); },
     revive() { combat.revive(); mode = 'play'; hud(true); },
     reveal(id) { show = G.Reveal(id); mode = 'reveal'; },
