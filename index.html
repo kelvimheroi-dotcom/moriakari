@@ -201,11 +201,11 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 /* Barra de itens, chances da flecha na mão e cor da raridade (3.2) */
 #hotbar{position:absolute;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 244px);display:flex;gap:8px;pointer-events:auto}
 #hotbar button{position:relative;width:54px;height:54px;padding:0;border-radius:14px;border:1.5px solid #ffffff66;background:linear-gradient(160deg,#4a3f78e6,#171229f2);box-shadow:0 4px 12px #0007;color:#fff;touch-action:none}
-#hotbar button::before{content:"";position:absolute;left:11px;top:11px;width:30px;height:30px;background:#f0d9b0;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
-#hotbar button{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M22 2l-2 8-2.5-2.5-9 9 .2 3.3-2.2 2.2-1-3.5-3.5-1 2.2-2.2 3.3.2 9-9L14 4z'/%3E%3C/svg%3E")}
-#hotbar #slot-dourada::before{background:#ffd23e;filter:drop-shadow(0 0 4px #ffb000)}
+#hotbar button::before{content:"";position:absolute;left:6px;top:6px;width:42px;height:42px;background:var(--img) center/contain no-repeat;filter:drop-shadow(0 0 4px var(--glow))}
 #hotbar button b{position:absolute;right:3px;bottom:1px;font:800 12px -apple-system,system-ui,sans-serif;text-shadow:0 1px 2px #000}
-#hotbar button.none{opacity:.5}
+#hotbar .slot.empty{border-style:dashed;background:#171229aa}
+#hotbar #btn-bag{--glow:transparent;--img:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffd23e'%3E%3Cpath d='M9 4a3 3 0 0 1 6 0h-2a1 1 0 0 0-2 0zM7 6h10a3 3 0 0 1 3 3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a3 3 0 0 1 3-3zm0 8v5h10v-5z'/%3E%3C/svg%3E")}
+#hotbar #btn-bag::before{left:10px;top:10px;width:34px;height:34px}
 #hotbar button.on{border:2.5px solid #ffd23e;box-shadow:0 0 14px #ffd23ecc;transform:translateY(-3px)}
 #odds-corner{position:absolute;right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 58px);width:176px;padding:7px 9px;border-radius:12px;background:#140f26d9;border:1px solid #ffffff33;font-size:11px;font-weight:700;pointer-events:none}
 #odds-corner .head{display:block;color:#fff;font-size:12px;margin-bottom:3px}
@@ -213,8 +213,15 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 #odds-corner small{display:block;margin-top:4px;color:#ffd23e;font-size:10px}
 #arrow-label{position:fixed;left:0;right:0;top:17%;text-align:center;font:italic 900 34px -apple-system,system-ui,sans-serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;pointer-events:none}
 #arrow-label.last{font-size:46px}
-@media (orientation:landscape){#hotbar{left:50%;margin-left:-58px;bottom:calc(env(safe-area-inset-bottom) + 14px)}}
+@media (orientation:landscape){#hotbar{left:50%;margin-left:-120px;bottom:calc(env(safe-area-inset-bottom) + 14px)}}
 @media (orientation:landscape){#odds-corner{right:auto;left:calc(env(safe-area-inset-left) + 190px);top:calc(env(safe-area-inset-top) + 8px);width:310px}#odds-corner:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#odds-corner .head,#odds-corner small{grid-column:1/-1}}
+
+.goods{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.good{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:16px;border:2px solid #ffd23e;background:radial-gradient(circle at 50% 28%,#6a5214cc,#171229f2 70%);text-align:center}
+.good.purple{border-color:#c36bff;background:radial-gradient(circle at 50% 28%,#4a1c78cc,#171229f2 70%)}
+.good i{width:88px;height:88px;background:center/contain no-repeat}
+.good button{width:100%;margin:0;padding:10px 4px;font-size:13px}
+.lock-note{display:block;width:100%;color:#ffd23e;font-size:11px;text-align:center}
 </style>
 </head>
 <body>
@@ -238,7 +245,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
   <div id="mastery" hidden><span id="mastery-text"></span><div><i id="mastery-fill"></i></div><div id="shards" hidden><i id="shard-fill"></i></div></div>
   <div id="mission" hidden></div>
   <button id="btn-talk" type="button" hidden>FALAR</button>
-  <div id="hotbar"><button id="slot-flecha" type="button" aria-label="Flecha"><b>0</b></button><button id="slot-dourada" type="button" aria-label="Flecha Dourada"><b>0</b></button></div>
+  <div id="hotbar"><button id="slot-0" class="slot empty" type="button" aria-label="Espaço vazio"><b></b></button><button id="slot-1" class="slot empty" type="button" aria-label="Espaço vazio"><b></b></button><button id="slot-2" class="slot empty" type="button" aria-label="Espaço vazio"><b></b></button><button id="btn-bag" type="button" aria-label="Inventário"></button></div>
   <div id="odds-corner" hidden></div>
   <div id="toast" hidden></div>
 </div>
@@ -266,7 +273,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;backgr
 <div id="start">
   <p class="jp">杜灯り</p>
   <h1>Moriakari<br><span>Chronicles</span></h1>
-  <p class="tag">Versão 3.4: personagens novos</p>
+  <p class="tag">Versão 3.6: ruas e prédios com mais detalhe</p>
   <button id="btn-play" type="button" disabled>CARREGANDO…</button>
   <p class="help">Esquerda: joystick para andar<br>Direita: arraste para girar a câmera<br>Fale com a Vigia Aiko para ganhar XP<br>Flechas: na loja da rua, em frente ao nascimento<br>Caverna: na Mata Selvagem, à direita</p>
 </div>
@@ -399,8 +406,8 @@ G.Store = (function () {
     return STANDS.map((s) => ({ id: s.id, chance: RARITY.find((r) => r.id === s.rarity).chance / STANDS.filter((x) => x.rarity === s.rarity).length, mut: null }));
   };
   const SPIN = 2500, LUCKY_SPIN = 3100, CLAN_SPIN = 1000;
-  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal' };
-  const ITEMS = { flecha: { name: 'Flecha', price: SPIN, lucky: false }, dourada: { name: 'Flecha Dourada', price: LUCKY_SPIN, lucky: true } };
+  const data = { coins: 0, level: 1, xp: 0, freeSpirit: true, freeClan: true, clan: null, slots: [null, null, null], active: 0, pending: null, mission: null, history: [], mastery: {}, mut: [false, false, false], pendingMut: false, act: 1, eq: 1, evo: { common: 0, elite: 0, boss: false }, items: { flecha: 0, dourada: 0 }, requiem: false, form: 'normal', wardrobe: { camisa: false, calca: false, chapeu: false }, bar: [null, null, null] };
+  const ITEMS = { flecha: { name: 'Flecha Dourada', price: SPIN, lucky: false }, dourada: { name: 'Flecha da Sorte', price: LUCKY_SPIN, lucky: true } };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) Object.keys(data).forEach((k) => { if (s[k] !== undefined) data[k] = s[k]; });
@@ -408,6 +415,8 @@ G.Store = (function () {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
 
   data.items = Object.assign({ flecha: 0, dourada: 0 }, data.items);
+  data.bar = [0, 1, 2].map((i) => { const k = data.bar && data.bar[i]; return (k === 'flecha' || k === 'dourada') && data.items[k] > 0 ? k : null; });
+  data.wardrobe = Object.assign({ camisa: false, calca: false, chapeu: false }, data.wardrobe);
   // quem ainda tinha o giro grátis ganha uma Flecha no lugar
   if (data.freeSpirit) { data.freeSpirit = false; data.items.flecha++; save(); }
 
@@ -461,6 +470,16 @@ G.Store = (function () {
     data, save, mutated: () => data.slots[data.active] === 'mitico' && !!data.mut[data.active],
     evoKill, canEvolve, evolve, equipAct, evoTarget, actMastery, need, mastery, masteryNeed, addMastery, pick, random, RARITY, STANDS, rarityOf, odds, CLANS, SPIN, LUCKY_SPIN, CLAN_SPIN, clan, ITEMS,
     /* AEON REQUIEM: só o futuro artefato especial deve chamar unlockRequiem() */
+    /* Conjunto Estelar: só os prêmios da masmorra (update futura) devem chamar */
+    unlockPiece(id) { if (id in data.wardrobe) { data.wardrobe[id] = true; save(); } },
+    /* barra de itens: 3 espaços; o item só aparece lá depois de equipado no inventário */
+    equipItem(kind) {
+      if (data.bar.indexOf(kind) >= 0) return true;
+      const i = data.bar.indexOf(null);
+      if (i < 0 || !data.items[kind]) return false;
+      data.bar[i] = kind; save(); return true;
+    },
+    unequipItem(kind) { const i = data.bar.indexOf(kind); if (i >= 0) { data.bar[i] = null; save(); } },
     unlockRequiem() { data.requiem = true; save(); },
     requiemOn: () => !!data.requiem && data.form === 'requiem',
     setForm(f) { if (f === 'requiem' && !data.requiem) return false; data.form = f === 'requiem' ? 'requiem' : 'normal'; save(); return true; },
@@ -476,6 +495,7 @@ G.Store = (function () {
       if (!it || data.pending || !(data.items[kind] > 0)) return null;
       const got = pick(odds(it.lucky), random()), id = got.id;
       data.items[kind]--;
+      if (!data.items[kind]) { const b = data.bar.indexOf(kind); if (b >= 0) data.bar[b] = null; } // acabou: libera o espaço
       const mut = got.mut === null ? id === 'mitico' && random() < MUT : got.mut; // Mutação Abissal
       data.history = [{ id, mut, lucky: it.lucky }].concat(data.history).slice(0, 10);
       const free = data.slots.indexOf(null);
@@ -1002,21 +1022,46 @@ G.World = (function () {
     const fx = x + face * (w / 2 + 0.04);
     const floors = Math.floor(h / 2.8);
     const cols = Math.max(2, Math.floor(d / 2.4));
+    const r = local(x + 0.5, z + 0.5), stone = mat('#d8d0c2');
     for (let f = shop ? 1 : 0; f < floors; f++) {
       for (let c = 0; c < cols; c++) {
         const wz = z - d / 2 + (d / cols) * (c + 0.5);
         const wy = 1.6 + f * 2.8;
+        const glass = rnd() > 0.55 ? lit : dark;
+        if (!shop && f === 0 && c === 0) { door(fx, wz, face, trim, stone); continue; }
         box(0.08, 1.35, 1.35, trim, fx, wy, wz, 0, false);
-        box(0.12, 1.15, 1.15, rnd() > 0.55 ? lit : dark, fx, wy, wz, 0, false);
+        box(0.12, 1.15, 1.15, glass, fx, wy, wz, 0, false);
         box(0.16, 1.15, 0.06, trim, fx, wy, wz, 0, false);
+        box(0.22, 0.1, 1.55, stone, fx + face * 0.06, wy - 0.72, wz, 0, false);
+        box(0.16, 0.12, 1.5, stone, fx + face * 0.03, wy + 0.73, wz, 0, false);
+        const extra = r();
+        if (extra < 0.16 && f > 0) {
+          box(0.32, 0.42, 0.7, mat('#c9ccd0'), fx + face * 0.16, wy - 0.98, wz + 0.15, 0, false);
+          box(0.02, 0.28, 0.28, mat('#55595f'), fx + face * 0.33, wy - 0.98, wz + 0.15, 0, false);
+        } else if (extra > 0.8) {
+          box(0.26, 0.2, 1.1, mat('#8a5a3b'), fx + face * 0.19, wy - 0.86, wz, 0, false);
+          for (let i = -2; i <= 2; i++) box(0.17, 0.15, 0.17, mat(i % 2 ? '#e8668a' : '#5f8a45'), fx + face * 0.19, wy - 0.71, wz + i * 0.22, 0, false);
+        }
       }
       if (f > 0) box(0.7, 0.12, d * 0.9, trim, fx + face * 0.3, f * 2.8 + 0.5, z);
     }
     if (shop) {
       box(0.1, 2.1, d * 0.75, lit, fx, 1.05, z, 0, false);
       for (let i = -2; i <= 2; i++) box(0.16, 2.1, 0.08, trim, fx, 1.05, z + i * d * 0.18, 0, false);
-      box(1.2, 0.14, d * 0.85, mat(shop[1]), fx + face * 0.55, 2.35, z);
+      const n = 9, sw = (d * 0.85) / n;
+      for (let i = 0; i < n; i++) {
+        const m = mat(i % 2 ? '#f0e6d2' : shop[1]), sz = z - d * 0.425 + sw * (i + 0.5);
+        add(new THREE.BoxGeometry(1.2, 0.08, sw).rotateZ(-face * 0.26), m, fx + face * 0.58, 2.34, sz);
+        box(0.06, 0.2, sw * 0.96, m, fx + face * 1.16, 2.09, sz, 0, false);
+      }
       sign(shop[0], shop[1], Math.min(d * 0.7, 4), fx + face * 0.05, 2.95, z, face * Math.PI / 2);
+    }
+    box(w + 0.3, 0.16, d + 0.3, stone, x, h - 0.1, z);
+    [-1, 1].forEach((k) => box(0.14, h, 0.22, trim, fx, h / 2, z + k * (d / 2 - 0.08), 0, false));
+    cyl(0.05, 0.05, h, 6, mat('#6d737a'), fx + face * 0.14, h / 2, z + (r() > 0.5 ? 1 : -1) * (d / 2 - 0.3));
+    if (h > 6 && r() > 0.5) {
+      cyl(0.015, 0.015, 1.5, 4, mat('#44474d'), x, h + 1.9, z + d * 0.3);
+      box(0.7, 0.03, 0.03, mat('#44474d'), x, h + 2.4, z + d * 0.3, 0, false); box(0.5, 0.03, 0.03, mat('#44474d'), x, h + 2.15, z + d * 0.3, 0, false);
     }
     solid(x, z, w, d);
     foot(x, 0.153, z, w, d, 1.1);
@@ -1133,6 +1178,75 @@ G.World = (function () {
     box(0.05, 0.25, 0.7, mat('#222'), x + face * 0.42, 0.45, z, 0, false);
     halos.push(['rgba(150,220,255,.55)', 1.7, x + face * 0.55, 1.35, z]);
     solid(x, z, 0.8, 1.1);
+  }
+
+  function door(fx, z, face, trim, stone) {
+    box(0.1, 2.15, 1.15, trim, fx, 1.07, z, 0, false);
+    box(0.14, 2.0, 0.95, mat('#8a5a3b'), fx, 1.0, z, 0, false);
+    box(0.18, 0.55, 0.5, mat('#ffd98a', { emissive: '#8a6420' }), fx, 1.55, z, 0, false);
+    box(0.08, 0.06, 0.16, mat('#e0c060'), fx + face * 0.12, 1.0, z - 0.3, 0, false);
+    box(0.55, 0.1, 1.5, trim, fx + face * 0.22, 2.3, z, 0, false);
+    box(0.4, 0.14, 1.3, stone, fx + face * 0.2, 0.21, z, 0, false);
+  }
+  function bush(x, z, k) {
+    const F = floraMats(), r = local(x, z);
+    cyl(0.34 * k, 0.28 * k, 0.4, 8, mat('#a65f45'), x, 0.34, z);
+    for (let i = 0; i < 3; i++) add(rough(new THREE.IcosahedronGeometry((0.3 - i * 0.04) * k, 1), 0.3), F.green[i], x + (r() - 0.5) * 0.3 * k, 0.68 + i * 0.13 * k, z + (r() - 0.5) * 0.3 * k, r() * 3);
+    circles.push({ x, z, r: 0.34 * k });
+  }
+  function bin(x, z, color) {
+    cyl(0.26, 0.22, 0.75, 10, mat(color), x, 0.52, z);
+    cyl(0.29, 0.29, 0.08, 10, mat('#2f343d'), x, 0.93, z);
+    foot(x, 0.153, z, 0.4, 0.4, 0.7); circles.push({ x, z, r: 0.28 });
+  }
+  function hydrant(x, z) {
+    const m = mat('#c8362f');
+    cyl(0.14, 0.17, 0.6, 8, m, x, 0.44, z); cyl(0.06, 0.15, 0.14, 8, m, x, 0.8, z);
+    box(0.44, 0.11, 0.11, m, x, 0.55, z); circles.push({ x, z, r: 0.2 });
+  }
+  function mailbox(x, z) {
+    const m = mat('#b8362c');
+    cyl(0.07, 0.07, 0.6, 6, mat('#2f343d'), x, 0.44, z);
+    box(0.52, 0.62, 0.44, m, x, 1.04, z); box(0.58, 0.1, 0.5, m, x, 1.39, z);
+    box(0.54, 0.05, 0.3, mat('#222'), x, 1.17, z, 0, false); circles.push({ x, z, r: 0.3 });
+  }
+  function bench(x, z) { // encostado na parede, correndo ao longo de z
+    const wood = mat('#8a5a3b'), iron = mat('#3a3a40');
+    box(0.5, 0.09, 1.7, wood, x, 0.6, z); box(0.09, 0.4, 1.7, wood, x + Math.sign(x) * 0.25, 0.95, z);
+    [-0.7, 0.7].forEach((o) => box(0.44, 0.45, 0.09, iron, x, 0.37, z + o));
+    solid(x, z, 0.6, 1.7);
+  }
+  function roadSign(x, z, ry) {
+    cyl(0.05, 0.05, 2.4, 6, mat('#8d949c'), x, 1.34, z);
+    add(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 3).rotateX(Math.PI / 2), mat('#d9a93f'), x, 2.6, z, ry, false);
+    circles.push({ x, z, r: 0.14 });
+  }
+  function streetLife() {
+    const dark = mat('#33343c'), iron = mat('#5b5f68'), paint = mat('#e9e4d6'), stone = mat('#b5aea5');
+    // sarjetas, faixas de parada, bueiros e grades
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+      flat(0.32, 52, dark, sx * 3.8, 0.006, sz * 30);
+      flat(52, 0.32, dark, sz * 30, 0.007, sx * 3.8);
+    }));
+    flat(3.5, 0.28, paint, -1.9, 0.013, 7.1); flat(3.5, 0.28, paint, 1.9, 0.013, -7.1);
+    flat(0.28, 3.5, paint, 7.1, 0.013, 1.9); flat(0.28, 3.5, paint, -7.1, 0.013, -1.9);
+    [[1.6, 12], [-1.8, -19], [1.5, -33], [-1.6, 30], [15, -1.7], [-24, 1.6], [30, 1.5]].forEach(([x, z]) => {
+      add(new THREE.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2), iron, x, 0.014, z, 0, false);
+      add(new THREE.RingGeometry(0.32, 0.38, 14).rotateX(-Math.PI / 2), dark, x, 0.016, z, 0, false);
+    });
+    [[3.75, 14], [-3.75, -14], [3.75, -34], [-3.75, 34]].forEach(([x, z]) => { for (let i = -2; i <= 2; i++) flat(0.28, 0.07, iron, x, 0.015, z + i * 0.14); });
+    // canteiros de pedra em volta das árvores da calçada
+    for (let x = -38; x <= -14; x += 8) [[x, 6.5], [-x, -6.5]].forEach(([tx, tz]) => {
+      [-1.05, 1.05].forEach((o) => { box(2.2, 0.16, 0.12, stone, tx, 0.22, tz + o); box(0.12, 0.16, 2.2, stone, tx + o, 0.22, tz); });
+    });
+    // vasos, latas de lixo, bancos, caixa de correio, hidrantes e placas
+    [[-8.5, -20.5], [-8.5, 20.5], [-8.5, -31.5], [-8.5, 31.5], [8.5, -31.5]].forEach(([x, z]) => bush(x, z, 1.2));
+    [-37, -26, -15, 15, 26, 37].forEach((z) => { bush(-7.55, z + 3.5, 0.75); if (z < 0) bush(7.55, z + 3.5, 0.75); });
+    bin(-7.4, -10.9, '#3f7d45'); bin(-7.4, 11, '#2f62a8'); bin(7.4, -31, '#3f7d45'); bin(-7.4, 32.4, '#2f62a8');
+    bench(-7.5, 20.9); bench(-7.5, -31); bench(-7.5, -20.3);
+    mailbox(-5.9, 16); mailbox(5.9, -30);
+    hydrant(-4.7, -8.6); hydrant(4.7, -17); hydrant(-4.7, 22);
+    roadSign(4.6, -8.4, 0); roadSign(-4.6, 8.4, Math.PI); roadSign(8.4, 4.6, -Math.PI / 2);
   }
 
   function ground() {
@@ -1549,6 +1663,7 @@ G.World = (function () {
       solid(p[0], p[1], 2.4, 0.6);
     });
     vending(-7, -9.5, '#c8362f', 1); vending(-7, -8.3, '#e8e6e0', 1); vending(7, -20.5, '#2f62a8', -1);
+    streetLife();
     // muros no limite da área
     const wall = mat('#8d8078'), L = LIMIT + 0.5;
     [-30, 30].forEach((p) => {
@@ -1945,6 +2060,52 @@ G.makeHuman = function (o) {
   rig.legs.forEach((l) => { add(l.foot, R(0.232, 0.12, 0.32, 0.04), dark, 0, 0, 0.045); legs.push(l.hip); knees.push(l.knee); });
   rig.arms.forEach((a) => { add(a.elbow, R(0.18, 0.06, 0.205, 0.02), trim, 0, -0.235, 0); arms.push(a.sh); elbows.push(a.elbow); });
   return { g, body, torso, head, mat: coat, legs, knees, arms, elbows };
+};
+</script>
+<script>
+/* Conjunto Estelar: peças 3D separadas (jaqueta, calça e boné com ferradura).
+   Chegam como prêmio da masmorra numa update futura; por enquanto só dá para ver a prévia. */
+window.G = window.G || {};
+G.starGeo = function (r) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, d = i % 2 ? r * 0.44 : r; if (i) s.lineTo(Math.cos(a) * d, Math.sin(a) * d); else s.moveTo(Math.cos(a) * d, Math.sin(a) * d); }
+  return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false });
+};
+G.starSet = function (rig) {
+  const M = (c, glow) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: glow || 0 });
+  const navy = M('#232a63', 0.08), deep = M('#151a44'), cream = M('#f1e7cc'), gold = M('#f0c04a', 0.35), belt = M('#3a2622');
+  const R = G.roundBox, add = G.Rig.part, geos = { big: G.starGeo(0.062), mid: G.starGeo(0.042), small: G.starGeo(0.03) };
+  const grp = (p) => { const g = new THREE.Group(); p.add(g); g.visible = false; return g; };
+  const star = (p, size, x, y, z, ry, m) => { const o = add(p, geos[size], m || gold, x, y, z); o.rotation.y = ry || 0; o.rotation.z = (x + y) * 2; return o; };
+  const top = [], legs = [];
+  const chest = grp(rig.torso); top.push(chest);
+  add(chest, R(0.14, 0.5, 0.03, 0.012), cream, 0, 0.36, 0.185);
+  [-1, 1].forEach((k) => {
+    add(chest, R(0.05, 0.4, 0.035, 0.015), deep, k * 0.095, 0.43, 0.192).rotation.z = -k * 0.2;
+    star(chest, 'mid', k * 0.18, 0.47, 0.184); star(chest, 'small', k * 0.15, 0.22, 0.184);
+  });
+  star(chest, 'big', 0, 0.42, -0.2, Math.PI); star(chest, 'small', -0.15, 0.2, -0.19, Math.PI); star(chest, 'small', 0.16, 0.26, -0.19, Math.PI);
+  add(chest, R(0.505, 0.07, 0.395, 0.025), belt, 0, 0.06, 0);
+  add(chest, R(0.11, 0.085, 0.03, 0.01), gold, 0, 0.06, 0.2); add(chest, R(0.06, 0.04, 0.02, 0.008), belt, 0, 0.06, 0.214);
+  rig.arms.forEach((a, i) => {
+    const s = i ? 1 : -1, sh = grp(a.sh), el = grp(a.elbow); top.push(sh, el);
+    star(sh, 'mid', s * 0.094, -0.07, 0, s * Math.PI / 2); star(sh, 'small', 0, -0.14, 0.108);
+    [-0.14, -0.185, -0.23].forEach((y, n) => add(el, R(0.182, 0.026, 0.207, 0.01), n % 2 ? gold : cream, 0, y, 0));
+  });
+  rig.legs.forEach((l, i) => {
+    const s = i ? 1 : -1, hip = grp(l.hip), knee = grp(l.knee); legs.push(hip, knee);
+    star(hip, 'mid', s * 0.02, -0.16, 0.127); star(hip, 'small', s * 0.113, -0.3, 0, s * Math.PI / 2);
+    add(knee, R(0.27, 0.36, 0.3, 0.045, 0.8, 0.8), navy, 0, -0.23, 0);
+    star(knee, 'mid', -s * 0.01, -0.2, 0.14); star(knee, 'small', s * 0.06, -0.33, 0.145); star(knee, 'mid', s * 0.13, -0.28, 0, s * Math.PI / 2); star(knee, 'small', 0, -0.17, -0.14, Math.PI);
+    add(knee, R(0.28, 0.035, 0.31, 0.012), gold, 0, -0.395, 0);
+  });
+  const hat = grp(rig.head);
+  add(hat, R(0.41, 0.17, 0.4, 0.08), navy, 0, 0.165, -0.005);
+  add(hat, R(0.31, 0.035, 0.17, 0.015), deep, 0, 0.1, 0.235);
+  const shoe = add(hat, new THREE.TorusGeometry(0.052, 0.018, 6, 16, Math.PI * 1.45), gold, 0, 0.17, 0.21); shoe.rotation.z = 2.44;
+  [-1, 1].forEach((k) => { star(hat, 'small', k * 0.205, 0.17, 0.03, k * Math.PI / 2); star(hat, 'small', k * 0.13, 0.19, 0.192, k * 0.2, cream); });
+  star(hat, 'mid', 0, 0.17, -0.215, Math.PI);
+  return { navy, deep, top, legs, hat };
 };
 </script>
 <script>
@@ -4206,6 +4367,8 @@ G.Player = function (scene) {
   part(accs.Fones, new THREE.TorusGeometry(0.22, 0.022, 6, 20, Math.PI), dark, 0, 0.02, 0);
   part(accs.Corrente, new THREE.TorusGeometry(0.17, 0.018, 6, 20), gold, 0, up(1.41), 0.17).rotation.x = -0.35;
 
+  const star = G.starSet(rig);
+
   const P = { hipL: 0, hipR: 0, knL: 0, knR: 0, shL: 0, shR: 0, shzL: -0.08, shzR: 0.08, elL: -0.15, elR: -0.15, tx: 0, ty: 0, y: 0 };
   const pose = Object.assign({}, P);
   let speed = 0, phase = 0, t = 0, vy = 0, air = 0, grounded = true, land = 0, punch = null, combo = 0, comboT = 0, hurt = 0;
@@ -4275,18 +4438,24 @@ G.Player = function (scene) {
     look: null,
     setSkin(c) {
       this.look = { skin: c.skin, hair: c.hair, coat: c.coat, pants: c.pants };
+      const starTop = c.top === 'Estelar', starLeg = c.bottom === 'Estelar', starHat = c.acc === 'Estelar';
       trimMat.color.set(c.coat); trimMat.color.multiplyScalar(0.62);
-      jacket.visible = c.top !== 'Camiseta' && c.top !== 'Uniforme';
+      if (starTop) trimMat.color.set('#f0c04a');
+      jacket.visible = c.top !== 'Camiseta' && c.top !== 'Uniforme' && !starTop;
       const tee = c.top === 'Camiseta';
-      arms.forEach((a) => { a.fore.forEach((o) => { o.material = tee ? skin : coat; }); a.cuff.visible = !tee; a.short.visible = tee; });
+      arms.forEach((a) => { a.fore.forEach((o) => { o.material = tee ? skin : starTop ? star.navy : coat; }); a.cuff.visible = !tee; a.short.visible = tee; });
+      rig.chest.material = starTop ? star.navy : coat;
+      rig.arms.forEach((a) => { a.upper.material = starTop ? star.navy : coat; });
+      star.top.forEach((g) => { g.visible = starTop; }); star.legs.forEach((g) => { g.visible = starLeg; }); star.hat.visible = starHat;
       [[skin, c.skin], [hair, c.hair], [coat, c.coat], [accent, c.accent], [pants, c.pants], [shoe, c.shoe]].forEach(([mat, v]) => mat.color.set(v));
-      Object.keys(styles).forEach((n) => { styles[n].visible = n === c.hairStyle && !(c.acc === 'Chapéu' && n !== 'Rabo'); });
+      Object.keys(styles).forEach((n) => { styles[n].visible = n === c.hairStyle && !((c.acc === 'Chapéu' || starHat) && n !== 'Rabo'); });
       Object.keys(tops).forEach((n) => { tops[n].visible = n === c.top; });
       Object.keys(accs).forEach((n) => { accs[n].visible = n === c.acc; });
       legs.forEach((l) => {
         l.wide.visible = c.bottom === 'Larga';
         l.shorts.visible = c.bottom === 'Bermuda';
-        l.plain.visible = c.bottom === 'Reta';
+        l.plain.visible = c.bottom === 'Reta' || starLeg;
+        l.plain.material = starLeg ? star.navy : pants; l.hip.children[0].material = starLeg ? star.navy : pants;
         Object.keys(l.feet).forEach((n) => { l.feet[n].visible = n === c.foot; });
       });
       bag.visible = c.bag === 'Sim';
@@ -4423,7 +4592,7 @@ G.Controls = function (onRecenter) {
   canvas.addEventListener('pointerup', (e) => { if (e.pointerId === lookId && moved < 14 && performance.now() - downAt < 350) state.tap = true; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) =>
     canvas.addEventListener(n, (e) => { if (e.pointerId === lookId) lookId = null; }));
-  ['flecha', 'dourada'].forEach((n) => $('slot-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push('hot:' + n); }));
+  [0, 1, 2].forEach((n) => $('slot-' + n).addEventListener('pointerdown', (e) => { e.preventDefault(); state.actions.push('hot:' + n); }));
 
   run.addEventListener('pointerdown', (e) => {
     e.preventDefault(); state.run = !state.run;
@@ -4514,19 +4683,22 @@ G.Creator = function (player, onDone) {
     ['pants', 'Calça', ['#2b2d42', '#4a6282', '#6b5b4b', '#202024', '#c9bda8']],
     ['shoe', 'Tênis', ['#f2efe9', '#222228', '#c8362f', '#2f62a8', '#ffb04a']],
     ['bag', 'Mochila', ['Sim', 'Não']],
-    ['top', 'Roupa', ['Camiseta', 'Uniforme', 'Sobretudo', 'Ombreiras', 'Extravagante']],
-    ['bottom', 'Modelo da calça', ['Reta', 'Larga', 'Bermuda']],
+    ['top', 'Roupa', ['Camiseta', 'Uniforme', 'Sobretudo', 'Ombreiras', 'Extravagante', 'Estelar']],
+    ['bottom', 'Modelo da calça', ['Reta', 'Larga', 'Bermuda', 'Estelar']],
     ['foot', 'Calçado', ['Tênis', 'Botas', 'Social']],
-    ['acc', 'Acessório', ['Nenhum', 'Óculos', 'Chapéu', 'Fones', 'Corrente']]
+    ['acc', 'Acessório', ['Nenhum', 'Óculos', 'Chapéu', 'Fones', 'Corrente', 'Estelar']]
   ];
   // abas de modelos primeiro, cores depois
   const models = ['top', 'bottom', 'foot', 'acc'];
   tabs.splice(0, tabs.length, ...tabs.filter((x) => models.includes(x[0])), ...tabs.filter((x) => !models.includes(x[0])));
   const def = { skin: '#e8b592', hairStyle: 'Curto', hair: '#3a2a25', coat: '#1f6f78', accent: '#ffb04a', pants: '#2b2d42', shoe: '#f2efe9', bag: 'Sim', top: 'Camiseta', bottom: 'Reta', foot: 'Tênis', acc: 'Nenhum' };
   const choice = Object.assign({}, def);
+  /* peças que ainda precisam ser ganhas: dá para ver a prévia, não para equipar */
+  const PIECE = { top: 'camisa', bottom: 'calca', acc: 'chapeu' };
+  const locked = (k, v) => v === 'Estelar' && !G.Store.data.wardrobe[PIECE[k]];
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-    tabs.forEach(([k, , list]) => { if (list.indexOf(saved[k]) >= 0) choice[k] = saved[k]; });
+    tabs.forEach(([k, , list]) => { if (list.indexOf(saved[k]) >= 0 && !locked(k, saved[k])) choice[k] = saved[k]; });
   } catch (_) {}
 
   const $ = (id) => document.getElementById(id);
@@ -4550,40 +4722,64 @@ G.Creator = function (player, onDone) {
     tabs.forEach(([key, label, list]) => {
       button(tabBar, label, key === current, () => { current = key; draw(); });
       if (key !== current) return;
-      list.forEach((v) => button(options, v, choice[key] === v, () => { choice[key] = v; apply(); draw(); }, v[0] === '#' ? v : null));
+      list.forEach((v) => button(options, locked(key, v) ? '🔒 ' + v : v, choice[key] === v, () => { choice[key] = v; apply(); draw(); }, v[0] === '#' ? v : null));
+      if (list.some((v) => locked(key, v))) { const n = document.createElement('small'); n.className = 'lock-note'; n.textContent = 'Estelar: só prévia. Será prêmio da masmorra numa update futura.'; options.appendChild(n); }
     });
   }
 
   $('btn-random').addEventListener('click', () => {
-    tabs.forEach(([k, , list]) => { choice[k] = list[(Math.random() * list.length) | 0]; });
+    tabs.forEach(([k, , list]) => { const open = list.filter((v) => !locked(k, v)); choice[k] = open[(Math.random() * open.length) | 0]; });
     apply(); draw();
   });
-  $('btn-done').addEventListener('click', () => { worn = Object.assign({}, choice); save(); panel.hidden = true; onDone(); });
+  $('btn-done').addEventListener('click', () => { tabs.forEach(([k]) => { if (locked(k, choice[k])) choice[k] = worn[k]; }); apply(); worn = Object.assign({}, choice); save(); panel.hidden = true; onDone(); });
   $('btn-cancel').addEventListener('click', () => { Object.assign(choice, worn); apply(); panel.hidden = true; onDone(); });
 
   apply();
-  return { open() { panel.hidden = false; draw(); } };
+  const before = {};
+  return {
+    open() { panel.hidden = false; draw(); },
+    wearing: (k) => worn[k] === 'Estelar',
+    /* vestir/tirar uma roupa-item pelo inventário */
+    wear(k, on) {
+      if (on && locked(k, 'Estelar')) return;
+      if (on && worn[k] !== 'Estelar') before[k] = worn[k];
+      worn[k] = on ? 'Estelar' : before[k] || def[k];
+      Object.assign(choice, worn); save(); apply();
+    }
+  };
 };
 </script>
 <script>
-/* Loja de Flechas: banca, vendedor, a flecha na mão e a luz que mostra a raridade. */
+/* Loja de itens: banca, vendedor, a flecha na mão e a luz que mostra a raridade. */
 window.G = window.G || {};
 G.SHOP = { x: 6.1, z: -6 };
 
-/* flecha simples; a dourada é toda de ouro. A ponta fica para cima (+y). */
-G.arrowModel = function (golden) {
+/* lucky = Flecha da Sorte (roxa); senão, Flecha Dourada. A ponta fica para cima (+y). */
+G.arrowModel = function (lucky) {
   const g = new THREE.Group();
   const M = (color, glow) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
-  const shaft = M(golden ? '#e8b83a' : '#6b4630', golden ? 0.35 : 0.1), head = M(golden ? '#ffe27a' : '#d9a93f', golden ? 0.7 : 0.35), tail = M(golden ? '#ff8a3d' : '#c8364f', 0.3);
-  const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
+  const shaft = M(lucky ? '#231538' : '#5a3424', 0.15), head = M(lucky ? '#3a2260' : '#f0c23a', lucky ? 0.35 : 0.45), edge = M(lucky ? '#b44dff' : '#ffe27a', 0.85), tail = M('#b9bcc8', 0.15);
+  const add = (geo, m, y, x) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y, 0); g.add(o); return o; };
   add(new THREE.CylinderGeometry(0.018, 0.018, 0.58, 6), shaft, 0);
-  add(new THREE.OctahedronGeometry(0.1, 0), head, 0.36).scale.set(0.7, 1.45, 0.28);
-  add(new THREE.CylinderGeometry(0.034, 0.034, 0.035, 8), head, 0.23);
+  add(new THREE.ConeGeometry(0.075, 0.2, 4), head, 0.4).scale.z = 0.3;
+  add(new THREE.ConeGeometry(0.022, 0.09, 4), edge, 0.49).scale.z = 0.5;
+  [-1, 1].forEach((s) => { const w = add(new THREE.ConeGeometry(0.038, 0.17, 4), head, 0.28, s * 0.075); w.rotation.z = s * 2.65; w.scale.z = 0.35; });
+  add(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 8), edge, 0.24); add(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 8), head, 0.19);
   for (let i = 0; i < 3; i++) {
     const f = new THREE.Group(); f.rotation.y = i * 2.094; g.add(f);
     const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.008), tail); v.position.set(0.04, -0.24, 0); v.rotation.z = -0.22; f.add(v);
   }
   return g;
+};
+/* ícone desenhado da flecha, usado na loja e na barra de itens */
+G.arrowIcon = function (lucky) {
+  const head = lucky ? '#3b2266' : '#f2c233', edge = lucky ? '#c36bff' : '#fff0a0', shaft = lucky ? '#5a3a8a' : '#8a5230';
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><g transform='rotate(45 32 32)' stroke-linejoin='round'>" +
+    "<path d='M29 24h6v30h-6z' fill='" + shaft + "' stroke='#140c20' stroke-width='1.5'/>" +
+    "<path d='M29 47l-8 7v9l8-6zM35 47l8 7v9l-8-6z' fill='#c3c6d2' stroke='#140c20' stroke-width='1.5'/>" +
+    "<path d='M32 0L46 18L44 31L39 21L35 25H29L25 21L20 31L18 18Z' fill='" + head + "' stroke='" + edge + "' stroke-width='2.2'/>" +
+    "<path d='M32 8l4 7-4 6-4-6z' fill='#140c20'/><path d='M27 25h10v5H27z' fill='" + edge + "' stroke='#140c20'/></g></svg>";
+  return "url(\"data:image/svg+xml," + encodeURIComponent(svg).replace(/'/g, '%27') + "\")";
 };
 
 G.Shop = function (scene) {
@@ -4598,7 +4794,7 @@ G.Shop = function (scene) {
   const display = [false, true].map((gold, i) => { const a = G.arrowModel(gold); a.position.set(-0.45, 1.36, i ? 0.62 : -0.62); root.add(a); return a; });
   const npc = G.makeHuman({ coat: '#5a3a6e', pants: '#2c2a38', extra: '#e8b83a', hat: 'vigia' });
   npc.g.position.set(P.x + 0.5, 0.14, P.z); npc.g.rotation.y = -Math.PI / 2; scene.add(npc.g);
-  const sign = G.beasts.label('矢 LOJA DE FLECHAS'); sign.position.set(-0.3, 3.35, 0); sign.scale.set(3.4, 0.43, 1); root.add(sign);
+  const sign = G.beasts.label('LOJA DE ITENS'); sign.position.set(-0.3, 3.35, 0); sign.scale.set(3.4, 0.43, 1); root.add(sign);
   const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: '#ffd23e' })); mark.position.set(-0.3, 3.8, 0); root.add(mark);
   G.World.solid(P.x - 0.3, P.z, 1.0, 2.5, true); G.World.solid(P.x + 0.5, P.z, 0.7, 0.7, true);
   return {
@@ -5505,42 +5701,62 @@ G.UI = function (hooks) {
   }
 
   const label = (o) => G.SPIRITS[o.id].name + (o.mut ? ' Abissal' : '');
-  /* chances de uma flecha, separadas por raridade */
-  function oddsList(parent, lucky) {
-    const table = S.odds(lucky), odds = el(parent, 'div', 'odds' + (lucky ? ' lucky' : ''));
-    S.RARITY.forEach((r) => {
-      const mine = table.filter((o) => S.rarityOf(o.id) === r.id);
-      const head = el(odds, 'div'); head.style.color = r.color;
-      el(head, 'b', null, r.name); el(head, 'b', null, +mine.reduce((n, o) => n + o.chance, 0).toFixed(1) + '%');
-      mine.forEach((o) => { const x = el(odds, 'div', 'sub'); el(x, 'span', null, label(o)); el(x, 'span', null, String(o.chance).replace('.', ',') + '%'); });
-    });
-  }
+  /* vitrine: só o ícone, o nome e o preço de cada item */
   function shop() {
     const y = menu.scrollTop;
-    screen('LOJA DE FLECHAS');
-    el(content, 'p', 'note', 'Uma flecha desperta um stand. Compre, feche a loja, toque nela na barra de itens e toque na tela para usar.');
+    screen('LOJA DE ITENS');
+    const grid = el(content, 'div', 'goods');
     Object.keys(S.ITEMS).forEach((kind) => {
-      const it = S.ITEMS[kind];
-      el(content, 'h3', null, (it.lucky ? '★ ' : '') + it.name + ' — você tem ' + S.data.items[kind]);
-      oddsList(content, it.lucky);
-      btn(content, S.data.coins < it.price ? 'FALTAM ' + fmt(it.price - S.data.coins) + ' MOEDAS' : 'COMPRAR (' + fmt(it.price) + ')', () => {
+      const it = S.ITEMS[kind], poor = S.data.coins < it.price;
+      const c = el(grid, 'div', 'good' + (it.lucky ? ' purple' : ''));
+      el(c, 'i').style.backgroundImage = G.arrowIcon(it.lucky);
+      el(c, 'b', null, it.name);
+      el(c, 'small', null, 'Você tem ' + S.data.items[kind]);
+      btn(c, fmt(it.price) + ' moedas', () => {
         if (!S.buy(kind)) return;
-        G.sfx('coin'); shop(); api.toast(it.name + ' comprada!');
-      }, it.lucky ? 'lucky-btn on' : 'primary', S.data.coins < it.price);
+        G.sfx('coin'); shop(); api.toast(it.name + ' foi para o inventário!');
+      }, 'primary', poor);
     });
-    el(content, 'p', 'note', 'Ravoryx tem 2% de chance de vir com a Mutação Abissal na Flecha comum.');
-    if (S.data.history.length) {
-      el(content, 'h3', null, 'Últimos resultados');
-      const list = el(content, 'div', 'odds');
-      S.data.history.forEach((h) => { const x = el(list, 'div'); x.style.color = rarity(h.id).color; el(x, 'span', null, label(h)); el(x, 'b', null, h.lucky ? '★ Dourada' : 'Flecha'); });
-    }
     btn(content, 'VOLTAR AO JOGO', close);
     menu.scrollTop = y;
   }
+  /* inventário: itens vão para a barra; roupas vão direto no boneco */
+  function inventory() {
+    const y = menu.scrollTop;
+    screen('INVENTÁRIO');
+    el(content, 'h3', null, 'Itens');
+    const kinds = Object.keys(S.ITEMS).filter((k) => S.data.items[k] > 0);
+    if (!kinds.length) el(content, 'p', 'note', 'Nenhum item ainda. Compre na loja, em frente ao nascimento.');
+    let grid = el(content, 'div', 'goods');
+    kinds.forEach((kind) => {
+      const it = S.ITEMS[kind], on = S.data.bar.indexOf(kind) >= 0;
+      const c = el(grid, 'div', 'good' + (it.lucky ? ' purple' : ''));
+      el(c, 'i').style.backgroundImage = G.arrowIcon(it.lucky);
+      el(c, 'b', null, it.name);
+      el(c, 'small', null, 'Quantidade: ' + S.data.items[kind]);
+      btn(c, on ? 'TIRAR DA BARRA' : 'EQUIPAR', () => {
+        if (on) { S.unequipItem(kind); hooks.unhold(); } else if (!S.equipItem(kind)) api.toast('A barra está cheia');
+        inventory();
+      }, on ? 'ghost' : 'primary');
+    });
+    el(content, 'h3', null, 'Roupas');
+    const pieces = [['camisa', 'top', 'Jaqueta Estelar'], ['calca', 'bottom', 'Calça Estelar'], ['chapeu', 'acc', 'Boné Estelar']].filter((p) => S.data.wardrobe[p[0]]);
+    if (!pieces.length) el(content, 'p', 'note', 'Nenhuma roupa-item ainda. O Conjunto Estelar vai sair da masmorra numa update futura.');
+    grid = el(content, 'div', 'goods');
+    pieces.forEach(([, slot, name]) => {
+      const on = hooks.wearing(slot), c = el(grid, 'div', 'good');
+      el(c, 'b', null, '★ ' + name);
+      el(c, 'small', null, on ? 'Vestida' : 'Guardada');
+      btn(c, on ? 'TIRAR' : 'VESTIR', () => { hooks.wear(slot, !on); inventory(); }, on ? 'ghost' : 'primary');
+    });
+    btn(content, 'VOLTAR AO JOGO', close);
+    menu.scrollTop = y;
+  }
+  $('btn-bag').addEventListener('click', () => { hooks.open(); inventory(); });
   /* painel do canto: chances da flecha que está na mão */
   function held(kind) {
     const box = $('odds-corner');
-    ['flecha', 'dourada'].forEach((k) => $('slot-' + k).classList.toggle('on', k === kind));
+    S.data.bar.forEach((k, i) => $('slot-' + i).classList.toggle('on', !!kind && k === kind));
     box.hidden = !kind; box.innerHTML = '';
     if (!kind) return;
     const it = S.ITEMS[kind];
@@ -5663,7 +5879,7 @@ G.UI = function (hooks) {
 
   const floats = [];
   const api = {
-    reveal, held,
+    reveal, held, inventory() { hooks.open(); inventory(); },
     toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; toastTimer = 1.8; },
     fade(text) {
       const f = $('fade'); f.textContent = text; f.hidden = false; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
@@ -5681,10 +5897,16 @@ G.UI = function (hooks) {
       $('hpfill').style.width = Math.max(0, (combat.hp / max) * 100) + '%';
       $('hptext').textContent = Math.ceil(combat.hp) + ' / ' + max;
       $('money').textContent = 'LV ' + S.data.level + ' • ' + fmt(S.data.coins) + ' moedas';
-      ['flecha', 'dourada'].forEach((k) => {
-        const n = S.data.items[k], b = $('slot-' + k), c = b.firstElementChild;
-        if (c.textContent !== String(n)) c.textContent = n;
-        b.classList.toggle('none', !n);
+      S.data.bar.forEach((k, i) => {
+        const b = $('slot-' + i), c = b.firstElementChild, key = k || '';
+        if (b.dataset.kind !== key) {
+          b.dataset.kind = key; b.classList.toggle('empty', !k);
+          b.style.setProperty('--img', k ? G.arrowIcon(S.ITEMS[k].lucky) : 'none');
+          b.style.setProperty('--glow', k ? (S.ITEMS[k].lucky ? '#b44dff' : '#ffb000') : 'transparent');
+          b.setAttribute('aria-label', k ? S.ITEMS[k].name : 'Espaço vazio');
+        }
+        const text = k ? String(S.data.items[k]) : '';
+        if (c.textContent !== text) c.textContent = text;
       });
       const sp = $('btn-special');
       sp.textContent = combat.cooldown > 0 ? Math.ceil(combat.cooldown) + 's' : 'PODER';
@@ -5807,6 +6029,9 @@ G.UI = function (hooks) {
     open() { mode = 'menu'; hud(false); },
     close() { mode = 'play'; hud(true); },
     customize() { hold(null); edit(); },
+    unhold() { hold(null); },
+    wearing: (k) => creator.wearing(k),
+    wear(k, on) { creator.wear(k, on); },
     changed() { combat.dismiss(); },
     revive() { combat.revive(); mode = 'play'; hud(true); },
     reveal(id) { show = G.Reveal(id); mode = 'reveal'; },
@@ -5862,7 +6087,7 @@ G.UI = function (hooks) {
       move.z = -input.x * s + input.y * c;
       const tapped = input.tap; input.tap = false;
       input.actions.splice(0).forEach((a) => {
-        if (a.indexOf('hot:') === 0) toggle(a.slice(4)); else if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else combat[a]();
+        if (a.indexOf('hot:') === 0) { const kind = G.Store.data.bar[+a.slice(4)]; if (kind) toggle(kind); else ui.inventory(); } else if (a === 'jump') player.jump(); else if (a === 'dash') player.dash(move.x, move.z); else combat[a]();
       });
       player.guarding = input.guard;
       player.face = input.lock ? cam.yaw + Math.PI : null; // shift lock
